@@ -99,18 +99,16 @@ export async function POST(
   })
 }
 
-// Convert a local datetime string (no tz suffix) into a UTC ISO string,
-// treating the input as being in the given IANA timezone.
 function localToUtc(localStr: string, tz: string): string {
   const asIfUtc = new Date(localStr + 'Z')
-  const localRepr = new Date(
-    new Intl.DateTimeFormat('en-US', {
-      timeZone: tz,
-      year: 'numeric', month: '2-digit', day: '2-digit',
-      hour: '2-digit', minute: '2-digit', second: '2-digit',
-      hour12: false,
-    }).format(asIfUtc)
-  )
-  const offsetMs = asIfUtc.getTime() - localRepr.getTime()
+  const formatted = new Intl.DateTimeFormat('en-CA', {
+    timeZone: tz,
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+    hour12: false,
+  }).format(asIfUtc)
+  // en-CA gives "YYYY-MM-DD, HH:MM:SS" — append Z so it's parsed as UTC regardless of system timezone
+  const localAsUtc = new Date(formatted.replace(', ', 'T') + 'Z')
+  const offsetMs = asIfUtc.getTime() - localAsUtc.getTime()
   return new Date(asIfUtc.getTime() + offsetMs).toISOString()
 }

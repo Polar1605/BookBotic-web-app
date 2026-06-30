@@ -1,13 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminSupabaseClient } from '@/Backend/supabase-admin'
-import { createClient } from '@supabase/supabase-js'
-
-function createAnonSupabaseClient() {
-  return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
-  )
-}
 
 export async function POST(
   _req: NextRequest,
@@ -27,11 +19,9 @@ export async function POST(
     return NextResponse.json({ error: 'Agent not found' }, { status: 404 })
   }
 
-  // Anon client — RLS applies, so the services table policy controls what's visible
-  const supabase = createAnonSupabaseClient()
-  const { data: services, error } = await supabase
+  const { data: services, error } = await admin
     .from('services')
-    .select('name, duration, price')
+    .select('id, name, duration, price')
     .eq('elevenlabs_agent_id', tenant.elevenlabs_agent_id)
     .order('name', { ascending: true })
 
@@ -44,7 +34,7 @@ export async function POST(
   }
 
   const list = services
-    .map((s) => `- ${s.name}: ${s.duration} min, $${Number(s.price).toFixed(2)}`)
+    .map((s) => `-${s.id}, ${s.name}: ${s.duration} min, $${Number(s.price).toFixed(2)}`)
     .join('\n')
 
   return NextResponse.json({
