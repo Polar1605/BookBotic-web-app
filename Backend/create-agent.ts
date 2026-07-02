@@ -79,7 +79,7 @@ export async function createAgentAction() {
     {
       type: 'webhook' as const,
       name: 'book_appointment',
-      description: 'Book an appointment on the calendar for a customer. You MUST ask the customer which service they want before calling this, you must also call get-current-time to confirm todays date. Call get_services first if you have not already, then confirm the service with the customer before proceeding. You MUST also call check_availability for the requested date first and confirm the exact time does not overlap with any existing booking returned by it — never call book_appointment for a time slot that conflicts with another booking. To reschedule, call cancel_appointment first then call this tool with the new date and time.',
+      description: 'Book a brand NEW appointment on the calendar for a customer who does not already have one for this request. Do NOT use this tool to change the time/date/service of an existing booking — use reschedule_appointment for that instead. You MUST ask the customer which service they want before calling this, you must also call get-current-time to confirm todays date. Call get_services first if you have not already, then confirm the service with the customer before proceeding. You MUST also call check_availability for the requested date first and confirm the exact time does not overlap with any existing booking returned by it — never call book_appointment for a time slot that conflicts with another booking.',
       apiSchema: {
         url: `${appUrl}/api/calendar-tool/${userId}/book-appointment`,
         method: 'POST' as const,
@@ -115,7 +115,7 @@ export async function createAgentAction() {
     {
       type: 'webhook' as const,
       name: 'cancel_appointment',
-      description: 'Cancel an appointment. Call get_bookings first to get the google_event_id, then call this tool. This removes the event from Google Calendar and marks the booking as cancelled. To reschedule, call this first then call book_appointment with the new details.',
+      description: 'Permanently cancel an appointment with no replacement booking. Call get_bookings first to get the google_event_id, then call this tool. This removes the event from Google Calendar and marks the booking as cancelled. If the customer wants to change the time/date/service instead of cancelling outright (e.g. "I changed my mind", "can we move it", "reschedule"), use reschedule_appointment instead — do NOT call cancel_appointment followed by book_appointment yourself.',
       apiSchema: {
         url: `${appUrl}/api/calendar-tool/${userId}/cancel-appointment`,
         method: 'POST' as const,
@@ -125,6 +125,25 @@ export async function createAgentAction() {
             google_event_id: { type: 'string' as const, description: 'The Google Calendar event ID from get_bookings' },
           } as Record<string, ElevenLabs.LiteralJsonSchemaProperty>,
           required: ['google_event_id'],
+        },
+      },
+    },
+    {
+      type: 'webhook' as const,
+      name: 'reschedule_appointment',
+      description: 'Change the date, time, and/or service of an EXISTING appointment in a single step. Use this any time the customer wants to move, change, or "reschedule" a booking they already have, including vague phrasing like "I changed my mind" or "can we do a different time" — this is the correct tool for all of those, not cancel_appointment + book_appointment. Call get_bookings first to get the google_event_id, and call check_availability for the new date (and new service if it is changing) before calling this, so you offer a time that does not overlap another booking. This atomically cancels the old appointment and creates the new one — if the new time is unavailable, the old appointment is still cancelled and you must call book_appointment separately with a different time.',
+      apiSchema: {
+        url: `${appUrl}/api/calendar-tool/${userId}/reschedule-appointment`,
+        method: 'POST' as const,
+        requestBodySchema: {
+          type: 'object' as const,
+          properties: {
+            google_event_id: { type: 'string' as const, description: 'The Google Calendar event ID of the existing booking, from get_bookings' },
+            date: { type: 'string' as const, description: 'New date in YYYY-MM-DD format' },
+            time: { type: 'string' as const, description: 'New time in HH:MM 24-hour format' },
+            service_id: { type: 'string' as const, description: 'UUID of the new service, only if the customer is also changing the service. Omit to keep the original service.' },
+          } as Record<string, ElevenLabs.LiteralJsonSchemaProperty>,
+          required: ['google_event_id', 'date', 'time'],
         },
       },
     },
