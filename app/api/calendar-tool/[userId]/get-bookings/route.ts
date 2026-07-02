@@ -21,7 +21,7 @@ export async function POST(
 
   const { data: bookings, error } = await admin
     .from('bookings')
-    .select('id, google_event_id, customer_name, scheduled_at, status, services(name)')
+    .select('id, google_event_id, customer_name, scheduled_at, status, service_id')
     .eq('phone_numer', phoneInt)
     .eq('status', 'confirmed')
     .order('scheduled_at', { ascending: true })
@@ -35,7 +35,7 @@ export async function POST(
   const list = bookings.map((b: any) => ({
     google_event_id: b.google_event_id,
     customer_name: b.customer_name,
-    service: b.services?.name ?? 'Unknown service',
+    service: b.service_id,
     scheduled_at: b.scheduled_at,
   }))
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { clerkClient } from '@clerk/nextjs/server'
 import { google } from 'googleapis'
+import { createAdminSupabaseClient } from '@/Backend/supabase-admin'
 
 export async function POST(
   req: NextRequest,
@@ -8,7 +9,18 @@ export async function POST(
 ) {
   try {
     const { userId } = await params
-    const { date } = await req.json()
+    const { date, service_id } = await req.json()
+
+    let duration_minutes = 60
+    if (service_id) {
+      const admin = createAdminSupabaseClient()
+      const { data: service } = await admin
+        .from('services')
+        .select('duration')
+        .eq('id', service_id)
+        .maybeSingle()
+      if (service?.duration) duration_minutes = service.duration
+    }
 
     const clerk = await clerkClient()
     const { data: tokens } = await clerk.users.getUserOauthAccessToken(userId, 'google')
@@ -37,15 +49,37 @@ export async function POST(
     const busy = data.calendars?.primary?.busy ?? []
 
     if (!busy.length) {
-      return NextResponse.json({ result: `The calendar is completely free on ${date}.` })
+      return NextResponse.json({ result: `The calendar is completely free on ${date}. A ${duration_minutes}-minute appointment can start at any time.` })
     }
 
     const busyTimes = busy
       .map(b => `${fmt(b.start!, tz)} - ${fmt(b.end!, tz)}`)
       .join(', ')
 
+    // A booking of duration_minutes can't start anywhere from (busyStart - duration) up to busyEnd,
+    // since starting there would run into the busy block. Merge overlapping/adjacent blocked windows.
+    const blockedRanges = busy
+      .map(b => ({
+        start: new Date(b.start!).getTime() - duration_minutes * 60000,
+        end: new Date(b.end!).getTime(),
+      }))
+      .sort((a, b) => a.start - b.start)
+      .reduce<{ start: number; end: number }[]>((merged, cur) => {
+        const last = merged[merged.length - 1]
+        if (last && cur.start <= last.end) {
+          last.end = Math.max(last.end, cur.end)
+        } else {
+          merged.push({ ...cur })
+        }
+        return merged
+      }, [])
+
+    const cannotStartTimes = blockedRanges
+      .map(r => `${fmt(new Date(r.start).toISOString(), tz)} - ${fmt(new Date(r.end).toISOString(), tz)}`)
+      .join(', ')
+
     return NextResponse.json({
-      result: `On ${date}, the calendar is busy during: ${busyTimes}. All other times are available.`,
+      result: `On ${date}, the calendar is busy during: ${busyTimes}. For a ${duration_minutes}-minute appointment, do NOT offer a start time within these ranges (it would overlap the busy periods): ${cannotStartTimes}. Any start time outside those ranges is safe to book.`,
     })
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err)

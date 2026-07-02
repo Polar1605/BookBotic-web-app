@@ -62,6 +62,21 @@ export async function POST(
   const startUtc = new Date(scheduledAtUtc)
   const endUtc = new Date(startUtc.getTime() + duration_minutes * 60000)
 
+  // Verify the requested slot doesn't overlap an existing calendar event
+  const { data: freebusy } = await calendar.freebusy.query({
+    requestBody: {
+      timeMin: startUtc.toISOString(),
+      timeMax: endUtc.toISOString(),
+      items: [{ id: 'primary' }],
+    },
+  })
+  const conflicts = freebusy.calendars?.primary?.busy ?? []
+  if (conflicts.length > 0) {
+    return NextResponse.json({
+      error: `That time is not available — it overlaps an existing booking (${service.name} takes ${duration_minutes} minutes). Call check_availability again and choose a different time.`,
+    }, { status: 409 })
+  }
+
   const eventRes = await calendar.events.insert({
     calendarId: 'primary',
     requestBody: {

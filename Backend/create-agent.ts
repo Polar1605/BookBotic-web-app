@@ -62,7 +62,7 @@ export async function createAgentAction() {
     {
       type: 'webhook' as const,
       name: 'check_availability',
-      description: 'Check the calendar for available time slots on a specific date.',
+      description: 'Check the calendar for available time slots on a specific date. Call get_services first and pass the service_id so the result correctly accounts for that service\'s duration — the response will explicitly tell you which start times are blocked for that duration, so you do not need to calculate overlaps yourself.',
       apiSchema: {
         url: `${appUrl}/api/calendar-tool/${userId}/check-availability`,
         method: 'POST' as const,
@@ -70,15 +70,16 @@ export async function createAgentAction() {
           type: 'object' as const,
           properties: {
             date: { type: 'string' as const, description: 'Date to check in YYYY-MM-DD format' },
+            service_id: { type: 'string' as const, description: 'UUID of the service the customer wants, from get_services. Used to account for its duration when determining valid start times.' },
           } as Record<string, ElevenLabs.LiteralJsonSchemaProperty>,
-          required: ['date'],
+          required: ['date', 'service_id'],
         },
       },
     },
     {
       type: 'webhook' as const,
       name: 'book_appointment',
-      description: 'Book an appointment on the calendar for a customer. You MUST ask the customer which service they want before calling this. Call get_services first if you have not already, then confirm the service with the customer before proceeding. To reschedule, call cancel_appointment first then call this tool with the new date and time.',
+      description: 'Book an appointment on the calendar for a customer. You MUST ask the customer which service they want before calling this, you must also call get-current-time to confirm todays date. Call get_services first if you have not already, then confirm the service with the customer before proceeding. You MUST also call check_availability for the requested date first and confirm the exact time does not overlap with any existing booking returned by it — never call book_appointment for a time slot that conflicts with another booking. To reschedule, call cancel_appointment first then call this tool with the new date and time.',
       apiSchema: {
         url: `${appUrl}/api/calendar-tool/${userId}/book-appointment`,
         method: 'POST' as const,
