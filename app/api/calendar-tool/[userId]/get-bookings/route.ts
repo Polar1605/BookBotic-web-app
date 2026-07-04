@@ -19,9 +19,20 @@ export async function POST(
 
   const admin = createAdminSupabaseClient()
 
+  const { data: tenant, error: tenantErr } = await admin
+    .from('tenants')
+    .select('elevenlabs_agent_id')
+    .eq('id', userId)
+    .maybeSingle()
+  if (tenantErr) return NextResponse.json({ error: tenantErr.message }, { status: 500 })
+  if (!tenant?.elevenlabs_agent_id) {
+    return NextResponse.json({ error: 'Agent not found for this user' }, { status: 404 })
+  }
+
   const { data: bookings, error } = await admin
     .from('bookings')
-    .select('id, google_event_id, customer_name, scheduled_at, status, service_id')
+    .select('id, google_event_id, customer_name, scheduled_at, status, service')
+    .eq('elevenlabs_agent_id', tenant.elevenlabs_agent_id)
     .eq('phone_numer', phoneInt)
     .eq('status', 'confirmed')
     .order('scheduled_at', { ascending: true })
@@ -35,7 +46,7 @@ export async function POST(
   const list = bookings.map((b: any) => ({
     google_event_id: b.google_event_id,
     customer_name: b.customer_name,
-    service: b.service_id,
+    service: b.service,
     scheduled_at: b.scheduled_at,
   }))
 

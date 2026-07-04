@@ -93,9 +93,9 @@ export async function POST(
     .from('bookings')
     .insert({
       elevenlabs_agent_id: tenant.elevenlabs_agent_id,
-      service_id: service.id,
+      service: service.name,
       customer_name,
-      scheduled_at: startUtc.toISOString(),
+      scheduled_at: localWallClockIso(date, time),
       phone_numer: parseInt(phone_number.replace(/\D/g, ''), 10) || null,
       google_event_id: googleEventId,
       status: 'confirmed',
@@ -112,6 +112,12 @@ export async function POST(
   return NextResponse.json({
     result: `Appointment booked for ${customer_name} on ${date} at ${time} for ${service.name} (${duration_minutes} min).`,
   })
+}
+
+// Stores the Singapore wall-clock date/time as-is (no UTC conversion), so Supabase
+// displays the actual local appointment time instead of a UTC-shifted instant.
+function localWallClockIso(date: string, time: string): string {
+  return new Date(`${date}T${time}:00Z`).toISOString()
 }
 
 function localToUtc(localStr: string, tz: string): string {

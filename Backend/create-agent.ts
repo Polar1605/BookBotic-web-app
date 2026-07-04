@@ -99,7 +99,7 @@ export async function createAgentAction() {
     {
       type: 'webhook' as const,
       name: 'get_bookings',
-      description: 'Look up a customer\'s upcoming confirmed bookings by their phone number. Call this before cancelling or rescheduling so you can identify which appointment the customer is referring to. If multiple bookings are returned, read them out to the customer and ask which one they mean.',
+      description: 'Look up a customer\'s upcoming confirmed bookings by their phone number, scoped to this business. Use this whenever the customer wants to know what appointments they have coming up, or as a fallback when cancel_appointment/reschedule_appointment cannot find a unique match and you need to read out their bookings so the customer can clarify which one they mean.',
       apiSchema: {
         url: `${appUrl}/api/calendar-tool/${userId}/get-bookings`,
         method: 'POST' as const,
@@ -115,35 +115,41 @@ export async function createAgentAction() {
     {
       type: 'webhook' as const,
       name: 'cancel_appointment',
-      description: 'Permanently cancel an appointment with no replacement booking. Call get_bookings first to get the google_event_id, then call this tool. This removes the event from Google Calendar and marks the booking as cancelled. If the customer wants to change the time/date/service instead of cancelling outright (e.g. "I changed my mind", "can we move it", "reschedule"), use reschedule_appointment instead — do NOT call cancel_appointment followed by book_appointment yourself.',
+      description: 'Permanently cancel an appointment with no replacement booking. Ask the customer for their phone number and the service name their appointment is for, then call this directly with phone_number and service — the booking is looked up deterministically on the backend, you do not need to call get_bookings first. If the response says multiple bookings matched, ask the customer what date the appointment is on and call again including date. This removes the event from Google Calendar and marks the booking as cancelled. If the customer wants to change the time/date/service instead of cancelling outright (e.g. "I changed my mind", "can we move it", "reschedule"), use reschedule_appointment instead — do NOT call cancel_appointment followed by book_appointment yourself.',
       apiSchema: {
         url: `${appUrl}/api/calendar-tool/${userId}/cancel-appointment`,
         method: 'POST' as const,
         requestBodySchema: {
           type: 'object' as const,
           properties: {
-            google_event_id: { type: 'string' as const, description: 'The Google Calendar event ID from get_bookings' },
+            phone_number: { type: 'string' as const, description: 'Phone number confirmed with the customer' },
+            service: { type: 'string' as const, description: 'Name of the service the appointment is for, as the customer described it' },
+            date: { type: 'string' as const, description: 'Optional. Date of the appointment in YYYY-MM-DD format — only needed if the first call reports multiple matching bookings' },
+            google_event_id: { type: 'string' as const, description: 'Optional. If you already have this from get_bookings you can pass it directly instead of phone_number+service' },
           } as Record<string, ElevenLabs.LiteralJsonSchemaProperty>,
-          required: ['google_event_id'],
+          required: ['phone_number'],
         },
       },
     },
     {
       type: 'webhook' as const,
       name: 'reschedule_appointment',
-      description: 'Change the date, time, and/or service of an EXISTING appointment in a single step. Use this any time the customer wants to move, change, or "reschedule" a booking they already have, including vague phrasing like "I changed my mind" or "can we do a different time" — this is the correct tool for all of those, not cancel_appointment + book_appointment. Call get_bookings first to get the google_event_id, and call check_availability for the new date (and new service if it is changing) before calling this, so you offer a time that does not overlap another booking. This atomically cancels the old appointment and creates the new one — if the new time is unavailable, the old appointment is still cancelled and you must call book_appointment separately with a different time.',
+      description: 'Change the date, time, and/or service of an EXISTING appointment in a single step. Use this any time the customer wants to move, change, or "reschedule" a booking they already have, including vague phrasing like "I changed my mind" or "can we do a different time" — this is the correct tool for all of those, not cancel_appointment + book_appointment. Ask the customer for their phone number and the service name their current appointment is for, then call this directly with phone_number and old_service — the existing booking is looked up deterministically on the backend, you do not need to call get_bookings first. If the response says multiple bookings matched, ask the customer what date their current appointment is on and call again including current_date. Call check_availability for the new date (and new service if it is changing) before calling this, so you offer a time that does not overlap another booking. This atomically cancels the old appointment and creates the new one — if the new time is unavailable, the old appointment is still cancelled and you must call book_appointment separately with a different time.',
       apiSchema: {
         url: `${appUrl}/api/calendar-tool/${userId}/reschedule-appointment`,
         method: 'POST' as const,
         requestBodySchema: {
           type: 'object' as const,
           properties: {
-            google_event_id: { type: 'string' as const, description: 'The Google Calendar event ID of the existing booking, from get_bookings' },
-            date: { type: 'string' as const, description: 'New date in YYYY-MM-DD format' },
-            time: { type: 'string' as const, description: 'New time in HH:MM 24-hour format' },
-            service_id: { type: 'string' as const, description: 'UUID of the new service, only if the customer is also changing the service. Omit to keep the original service.' },
+            phone_number: { type: 'string' as const, description: 'Phone number confirmed with the customer' },
+            old_service: { type: 'string' as const, description: 'Name of the service the customer\'s CURRENT appointment is for, as they described it' },
+            current_date: { type: 'string' as const, description: 'Optional. Date of the CURRENT appointment in YYYY-MM-DD format — only needed if the first call reports multiple matching bookings' },
+            date: { type: 'string' as const, description: 'NEW date in YYYY-MM-DD format' },
+            time: { type: 'string' as const, description: 'NEW time in HH:MM 24-hour format' },
+            service_id: { type: 'string' as const, description: 'UUID of the NEW service, only if the customer is also changing the service. Omit to keep the original service.' },
+            google_event_id: { type: 'string' as const, description: 'Optional. If you already have this from get_bookings you can pass it directly instead of phone_number+old_service' },
           } as Record<string, ElevenLabs.LiteralJsonSchemaProperty>,
-          required: ['google_event_id', 'date', 'time'],
+          required: ['phone_number', 'date', 'time'],
         },
       },
     },

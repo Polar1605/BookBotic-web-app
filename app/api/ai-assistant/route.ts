@@ -38,14 +38,16 @@ async function replaceServices(
 ): Promise<ServiceRow[]> {
   const admin = createAdminSupabaseClient()
 
-  await admin.from('services').delete().eq('elevenlabs_agent_id', agentId)
+  const { error: deleteError } = await admin.from('services').delete().eq('elevenlabs_agent_id', agentId)
+  if (deleteError) throw deleteError
 
   if (services.length === 0) return []
 
-  const { data } = await admin
+  const { data, error: insertError } = await admin
     .from('services')
     .insert(services.map((s) => ({ elevenlabs_agent_id: agentId, ...s })))
     .select('id, name, duration, price')
+  if (insertError) throw insertError
 
   return data ?? []
 }
@@ -152,10 +154,18 @@ export async function PATCH(req: Request) {
   const tenant = normalizeTenant(refreshed)
 
   let services: ServiceRow[] = []
-  if (tenant.elevenlabs_agent_id && Array.isArray(body.services)) {
-    services = await replaceServices(tenant.elevenlabs_agent_id, body.services)
-  } else if (tenant.elevenlabs_agent_id) {
-    services = await fetchServices(tenant.elevenlabs_agent_id)
+  try {
+    if (tenant.elevenlabs_agent_id && Array.isArray(body.services)) {
+      services = await replaceServices(tenant.elevenlabs_agent_id, body.services)
+    } else if (tenant.elevenlabs_agent_id) {
+      services = await fetchServices(tenant.elevenlabs_agent_id)
+    }
+  } catch (servicesError) {
+    console.error(servicesError)
+    return new Response(
+      JSON.stringify({ error: (servicesError as Error).message ?? 'Failed to update services' }),
+      { status: 500 }
+    )
   }
 
   return new Response(JSON.stringify({ ...tenant, services }), {

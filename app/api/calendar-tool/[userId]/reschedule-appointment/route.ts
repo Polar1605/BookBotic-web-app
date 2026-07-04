@@ -9,25 +9,20 @@ export async function POST(
 ) {
   const { userId } = await params
   const body = await req.json()
-  const { google_event_id, date, time, service_id } = body
+  const { google_event_id, date, time, service_id, phone_number, old_service, current_date } = body
 
-  if (!google_event_id || !date || !time) {
-    return NextResponse.json({ error: 'google_event_id, date, and time are all required. Call get_bookings first to retrieve the google_event_id.' }, { status: 400 })
+  if (!date || !time || !phone_number) {
+    return NextResponse.json({ error: 'date, time, and phone_number are all required.' }, { status: 400 })
+  }
+  if (!google_event_id && !old_service) {
+    return NextResponse.json({ error: 'Either google_event_id or old_service is required to identify the existing booking. Ask the customer which service their current appointment is for.' }, { status: 400 })
   }
 
   const admin = createAdminSupabaseClient()
 
-  // Find the existing booking
-  const { data: booking, error: fetchErr } = await admin
-    .from('bookings')
-    .select('id, customer_name, phone_numer, service_id, status')
-    .eq('google_event_id', google_event_id)
-    .maybeSingle()
-
-  if (fetchErr) return NextResponse.json({ error: fetchErr.message }, { status: 500 })
-  if (!booking) return NextResponse.json({ error: 'Booking not found. Call get_bookings first to retrieve a valid google_event_id.' }, { status: 404 })
-  if (booking.status === 'cancelled') {
-    return NextResponse.json({ error: 'That appointment is already cancelled — there is nothing to reschedule. Call book_appointment to make a new booking instead.' }, { status: 400 })
+  const phoneDigits = parseInt(String(phone_number).replace(/\D/g, ''), 10)
+  if (isNaN(phoneDigits)) {
+    return NextResponse.json({ error: 'Invalid phone number.' }, { status: 400 })
   }
 
   // Fetch tenant to get elevenlabs_agent_id
@@ -41,16 +36,80 @@ export async function POST(
     return NextResponse.json({ error: 'Agent not found for this user' }, { status: 404 })
   }
 
-  // Fetch service to get duration (use the new service_id if the customer is switching services, otherwise keep the original)
-  const effectiveServiceId = service_id || booking.service_id
-  const { data: service, error: serviceErr } = await admin
-    .from('services')
-    .select('id, name, duration')
-    .eq('id', effectiveServiceId)
-    .maybeSingle()
-  if (serviceErr) return NextResponse.json({ error: serviceErr.message }, { status: 500 })
+  // Find the existing booking: either directly by google_event_id, or deterministically
+  // by phone number + service name (scoped to this agent), disambiguating ties with current_date.
+  let booking: { id: string; customer_name: string; phone_numer: number; service: string; status: string; google_event_id: string } | null = null
+
+  if (google_event_id) {
+    const { data, error: fetchErr } = await admin
+      .from('bookings')
+      .select('id, customer_name, phone_numer, service, status, google_event_id')
+      .eq('google_event_id', google_event_id)
+      .eq('elevenlabs_agent_id', tenant.elevenlabs_agent_id)
+      .maybeSingle()
+    if (fetchErr) return NextResponse.json({ error: fetchErr.message }, { status: 500 })
+    booking = data
+  } else {
+    const { data: matches, error: matchErr } = await admin
+      .from('bookings')
+      .select('id, customer_name, phone_numer, service, status, google_event_id, scheduled_at')
+      .eq('elevenlabs_agent_id', tenant.elevenlabs_agent_id)
+      .eq('phone_numer', phoneDigits)
+      .eq('status', 'confirmed')
+      .ilike('service', old_service)
+      .order('scheduled_at', { ascending: true })
+    if (matchErr) return NextResponse.json({ error: matchErr.message }, { status: 500 })
+
+    let candidates = matches ?? []
+    if (current_date && candidates.length > 1) {
+      candidates = candidates.filter((b) => b.scheduled_at.slice(0, 10) === current_date)
+    }
+
+    if (candidates.length === 0) {
+      return NextResponse.json({ error: 'No matching confirmed booking found for that phone number and service. Confirm the details with the customer, or call get_bookings to see what is on file.' }, { status: 404 })
+    }
+    if (candidates.length > 1) {
+      return NextResponse.json({
+        error: 'Multiple bookings match that phone number and service. Ask the customer what date their current appointment is on, then call again with current_date set.',
+        candidates: candidates.map((b) => ({ scheduled_at: b.scheduled_at, service: b.service })),
+      }, { status: 409 })
+    }
+    booking = candidates[0]
+  }
+
+  if (!booking) return NextResponse.json({ error: 'Booking not found. Confirm the details with the customer, or call get_bookings to see what is on file.' }, { status: 404 })
+  if (booking.status === 'cancelled') {
+    return NextResponse.json({ error: 'That appointment is already cancelled — there is nothing to reschedule. Call book_appointment to make a new booking instead.' }, { status: 400 })
+  }
+  if (booking.phone_numer !== phoneDigits) {
+    return NextResponse.json({ error: 'That phone number does not match the booking found. Please re-confirm the phone number and booking details with the customer.' }, { status: 400 })
+  }
+
+  // Fetch service to get duration: use the new service_id if the customer is switching services,
+  // otherwise look up the original service by name, scoped to this agent
+  let service: { id: string; name: string; duration: number } | null = null
+  if (service_id) {
+    const { data, error: serviceErr } = await admin
+      .from('services')
+      .select('id, name, duration')
+      .eq('id', service_id)
+      .eq('elevenlabs_agent_id', tenant.elevenlabs_agent_id)
+      .maybeSingle()
+    if (serviceErr) return NextResponse.json({ error: serviceErr.message }, { status: 500 })
+    service = data
+  } else {
+    const { data, error: serviceErr } = await admin
+      .from('services')
+      .select('id, name, duration')
+      .eq('name', booking.service)
+      .eq('elevenlabs_agent_id', tenant.elevenlabs_agent_id)
+      .limit(1)
+      .maybeSingle()
+    if (serviceErr) return NextResponse.json({ error: serviceErr.message }, { status: 500 })
+    service = data
+  }
   if (!service) {
-    return NextResponse.json({ error: 'Service not found. Please call get_services and use a valid service ID.' }, { status: 404 })
+    return NextResponse.json({ error: `Could not find the original service ("${booking.service}") — it may have been renamed or removed. Call get_services and ask the customer to confirm which service they want, then pass its service_id.` }, { status: 404 })
   }
 
   const duration_minutes: number = service.duration ?? 60
@@ -69,7 +128,7 @@ export async function POST(
   // Cancel the old event and mark the old booking cancelled first, so a stale
   // hold on the original slot can never block checking/booking the new one.
   try {
-    await calendar.events.delete({ calendarId: 'primary', eventId: google_event_id })
+    await calendar.events.delete({ calendarId: 'primary', eventId: booking.google_event_id })
   } catch (calErr: any) {
     if (calErr?.code !== 410 && calErr?.status !== 404) {
       return NextResponse.json({ error: `Failed to cancel the original appointment: ${calErr.message}` }, { status: 500 })
@@ -119,9 +178,9 @@ export async function POST(
     .from('bookings')
     .insert({
       elevenlabs_agent_id: tenant.elevenlabs_agent_id,
-      service_id: service.id,
+      service: service.name,
       customer_name: booking.customer_name,
-      scheduled_at: startUtc.toISOString(),
+      scheduled_at: localWallClockIso(date, time),
       phone_numer: booking.phone_numer,
       google_event_id: googleEventId,
       status: 'confirmed',
@@ -137,6 +196,12 @@ export async function POST(
   return NextResponse.json({
     result: `Appointment rescheduled for ${booking.customer_name} to ${date} at ${time} for ${service.name} (${duration_minutes} min). The original appointment has been cancelled.`,
   })
+}
+
+// Stores the Singapore wall-clock date/time as-is (no UTC conversion), so Supabase
+// displays the actual local appointment time instead of a UTC-shifted instant.
+function localWallClockIso(date: string, time: string): string {
+  return new Date(`${date}T${time}:00Z`).toISOString()
 }
 
 function localToUtc(localStr: string, tz: string): string {
