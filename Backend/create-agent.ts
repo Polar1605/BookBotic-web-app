@@ -30,6 +30,9 @@ export async function createAgentAction() {
   const elevenlabs = new ElevenLabsClient()
 
   const appUrl = (process.env.NEXT_PUBLIC_APP_URL ?? '').replace(/\/$/, '')
+  const webhookSecretHeader = {
+    'x-webhook-secret': process.env.CALENDAR_TOOL_WEBHOOK_SECRET?.trim() ?? '',
+  }
   const calendarTools = [
     {
       type: 'webhook' as const,
@@ -38,6 +41,7 @@ export async function createAgentAction() {
       apiSchema: {
         url: `${appUrl}/api/calendar-tool/${userId}/get-current-time`,
         method: 'POST' as const,
+        requestHeaders: webhookSecretHeader,
         requestBodySchema: {
           type: 'object' as const,
           properties: {} as Record<string, ElevenLabs.LiteralJsonSchemaProperty>,
@@ -52,6 +56,7 @@ export async function createAgentAction() {
       apiSchema: {
         url: `${appUrl}/api/calendar-tool/${userId}/get-services`,
         method: 'POST' as const,
+        requestHeaders: webhookSecretHeader,
         requestBodySchema: {
           type: 'object' as const,
           properties: {} as Record<string, ElevenLabs.LiteralJsonSchemaProperty>,
@@ -66,6 +71,7 @@ export async function createAgentAction() {
       apiSchema: {
         url: `${appUrl}/api/calendar-tool/${userId}/check-availability`,
         method: 'POST' as const,
+        requestHeaders: webhookSecretHeader,
         requestBodySchema: {
           type: 'object' as const,
           properties: {
@@ -83,6 +89,7 @@ export async function createAgentAction() {
       apiSchema: {
         url: `${appUrl}/api/calendar-tool/${userId}/book-appointment`,
         method: 'POST' as const,
+        requestHeaders: webhookSecretHeader,
         requestBodySchema: {
           type: 'object' as const,
           properties: {
@@ -103,6 +110,7 @@ export async function createAgentAction() {
       apiSchema: {
         url: `${appUrl}/api/calendar-tool/${userId}/get-bookings`,
         method: 'POST' as const,
+        requestHeaders: webhookSecretHeader,
         requestBodySchema: {
           type: 'object' as const,
           properties: {
@@ -119,6 +127,7 @@ export async function createAgentAction() {
       apiSchema: {
         url: `${appUrl}/api/calendar-tool/${userId}/cancel-appointment`,
         method: 'POST' as const,
+        requestHeaders: webhookSecretHeader,
         requestBodySchema: {
           type: 'object' as const,
           properties: {
@@ -138,6 +147,7 @@ export async function createAgentAction() {
       apiSchema: {
         url: `${appUrl}/api/calendar-tool/${userId}/reschedule-appointment`,
         method: 'POST' as const,
+        requestHeaders: webhookSecretHeader,
         requestBodySchema: {
           type: 'object' as const,
           properties: {

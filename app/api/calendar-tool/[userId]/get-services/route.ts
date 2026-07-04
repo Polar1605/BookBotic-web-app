@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminSupabaseClient } from '@/Backend/supabase-admin'
+import { verifyWebhookSecret } from '@/Backend/verify-webhook-secret'
 
 export async function POST(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ userId: string }> }
 ) {
+  const unauthorized = verifyWebhookSecret(req)
+  if (unauthorized) return unauthorized
+
   const { userId } = await params
 
   // Admin needed here only to resolve userId → elevenlabs_agent_id (no Clerk session on webhooks)

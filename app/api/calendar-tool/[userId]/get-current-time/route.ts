@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { verifyWebhookSecret } from '@/Backend/verify-webhook-secret'
 
 const TZ = 'Asia/Singapore'
 
 export async function POST(
-  _req: NextRequest,
+  req: NextRequest,
   _ctx: { params: Promise<{ userId: string }> }
 ) {
+  const unauthorized = verifyWebhookSecret(req)
+  if (unauthorized) return unauthorized
+
   const now = new Date()
 
   const date = now.toLocaleDateString('en-CA', { timeZone: TZ }) // YYYY-MM-DD
