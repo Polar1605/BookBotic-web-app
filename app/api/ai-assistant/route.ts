@@ -7,6 +7,10 @@ type TenantRow = Record<string, unknown>
 
 type ServiceRow = { id: string; name: string; duration: number; price: number }
 
+type BusinessHourRow = { id: string; day_of_week: number; open_time: string; close_time: string }
+
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/
+
 function getStringField(data: TenantRow, keys: string[]) {
   return keys
     .map((key) => data[key])
@@ -52,6 +56,37 @@ async function replaceServices(
   return data ?? []
 }
 
+async function fetchBusinessHours(agentId: string): Promise<BusinessHourRow[]> {
+  const admin = createAdminSupabaseClient()
+  const { data } = await admin
+    .from('business_hours')
+    .select('id, day_of_week, open_time, close_time')
+    .eq('elevenlabs_agent_id', agentId)
+    .order('day_of_week', { ascending: true })
+    .order('open_time', { ascending: true })
+  return (data ?? []).map((h) => ({ ...h, open_time: h.open_time.slice(0, 5), close_time: h.close_time.slice(0, 5) }))
+}
+
+async function replaceBusinessHours(
+  agentId: string,
+  hours: Array<{ day_of_week: number; open_time: string; close_time: string }>
+): Promise<BusinessHourRow[]> {
+  const admin = createAdminSupabaseClient()
+
+  const { error: deleteError } = await admin.from('business_hours').delete().eq('elevenlabs_agent_id', agentId)
+  if (deleteError) throw deleteError
+
+  if (hours.length === 0) return []
+
+  const { data, error: insertError } = await admin
+    .from('business_hours')
+    .insert(hours.map((h) => ({ elevenlabs_agent_id: agentId, ...h })))
+    .select('id, day_of_week, open_time, close_time')
+  if (insertError) throw insertError
+
+  return (data ?? []).map((h) => ({ ...h, open_time: h.open_time.slice(0, 5), close_time: h.close_time.slice(0, 5) }))
+}
+
 export async function GET() {
   const { userId } = await auth()
   if (!userId) {
@@ -78,8 +113,11 @@ export async function GET() {
   const services = tenant.elevenlabs_agent_id
     ? await fetchServices(tenant.elevenlabs_agent_id)
     : []
+  const business_hours = tenant.elevenlabs_agent_id
+    ? await fetchBusinessHours(tenant.elevenlabs_agent_id)
+    : []
 
-  return new Response(JSON.stringify({ ...tenant, services }), {
+  return new Response(JSON.stringify({ ...tenant, services, business_hours }), {
     status: 200,
     headers: { 'Content-Type': 'application/json' },
   })
@@ -96,6 +134,7 @@ export async function PATCH(req: Request) {
     ai_name?: string
     agent_prompt?: string
     services?: Array<{ name: string; duration: number; price: number }>
+    business_hours?: Array<{ day_of_week: number; open_time: string; close_time: string }>
   }
   try {
     body = await req.json()
@@ -103,12 +142,31 @@ export async function PATCH(req: Request) {
     return new Response(JSON.stringify({ error: 'Invalid JSON body' }), { status: 400 })
   }
 
+  if (Array.isArray(body.business_hours)) {
+    for (const h of body.business_hours) {
+      if (
+        typeof h.day_of_week !== 'number' ||
+        !Number.isInteger(h.day_of_week) ||
+        h.day_of_week < 0 ||
+        h.day_of_week > 6
+      ) {
+        return new Response(JSON.stringify({ error: 'Each business hour window needs a day_of_week between 0 (Sunday) and 6 (Saturday).' }), { status: 400 })
+      }
+      if (typeof h.open_time !== 'string' || !TIME_RE.test(h.open_time) || typeof h.close_time !== 'string' || !TIME_RE.test(h.close_time)) {
+        return new Response(JSON.stringify({ error: 'Business hour times must be in HH:MM 24-hour format.' }), { status: 400 })
+      }
+      if (h.open_time >= h.close_time) {
+        return new Response(JSON.stringify({ error: 'Each business hour window must open before it closes.' }), { status: 400 })
+      }
+    }
+  }
+
   const fieldsToUpdate: Record<string, string> = {}
   if (typeof body.business_name === 'string') fieldsToUpdate['business_name'] = body.business_name
   if (typeof body.ai_name === 'string') fieldsToUpdate['ai_name'] = body.ai_name
   if (typeof body.agent_prompt === 'string') fieldsToUpdate['agent_prompt'] = body.agent_prompt
 
-  if (Object.keys(fieldsToUpdate).length === 0 && !body.services) {
+  if (Object.keys(fieldsToUpdate).length === 0 && !body.services && !body.business_hours) {
     return new Response(JSON.stringify({ error: 'No fields provided for update' }), { status: 400 })
   }
 
@@ -168,7 +226,22 @@ export async function PATCH(req: Request) {
     )
   }
 
-  return new Response(JSON.stringify({ ...tenant, services }), {
+  let business_hours: BusinessHourRow[] = []
+  try {
+    if (tenant.elevenlabs_agent_id && Array.isArray(body.business_hours)) {
+      business_hours = await replaceBusinessHours(tenant.elevenlabs_agent_id, body.business_hours)
+    } else if (tenant.elevenlabs_agent_id) {
+      business_hours = await fetchBusinessHours(tenant.elevenlabs_agent_id)
+    }
+  } catch (businessHoursError) {
+    console.error(businessHoursError)
+    return new Response(
+      JSON.stringify({ error: (businessHoursError as Error).message ?? 'Failed to update business hours' }),
+      { status: 500 }
+    )
+  }
+
+  return new Response(JSON.stringify({ ...tenant, services, business_hours }), {
     status: 200,
     headers: { 'Content-Type': 'application/json' },
   })

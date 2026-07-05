@@ -3,6 +3,7 @@ import { clerkClient } from '@clerk/nextjs/server'
 import { google } from 'googleapis'
 import { createAdminSupabaseClient } from '@/Backend/supabase-admin'
 import { verifyWebhookSecret } from '@/Backend/verify-webhook-secret'
+import { fetchBusinessHours, describeDayHours } from '@/Backend/business-hours'
 
 export async function POST(
   req: NextRequest,
@@ -15,9 +16,10 @@ export async function POST(
     const { userId } = await params
     const { date, service_id } = await req.json()
 
+    const admin = createAdminSupabaseClient()
+
     let duration_minutes = 60
     if (service_id) {
-      const admin = createAdminSupabaseClient()
       const { data: service } = await admin
         .from('services')
         .select('duration')
@@ -25,6 +27,15 @@ export async function POST(
         .maybeSingle()
       if (service?.duration) duration_minutes = service.duration
     }
+
+    const { data: tenant } = await admin
+      .from('tenants')
+      .select('elevenlabs_agent_id')
+      .eq('id', userId)
+      .maybeSingle()
+    const businessHours = tenant?.elevenlabs_agent_id ? await fetchBusinessHours(admin, tenant.elevenlabs_agent_id) : []
+    const hoursNote = describeDayHours(date, businessHours)
+    const hoursSuffix = hoursNote ? ` ${hoursNote} Only offer times within these hours.` : ''
 
     const clerk = await clerkClient()
     const { data: tokens } = await clerk.users.getUserOauthAccessToken(userId, 'google')
@@ -53,7 +64,7 @@ export async function POST(
     const busy = data.calendars?.primary?.busy ?? []
 
     if (!busy.length) {
-      return NextResponse.json({ result: `The calendar is completely free on ${date}. A ${duration_minutes}-minute appointment can start at any time.` })
+      return NextResponse.json({ result: `The calendar is completely free on ${date}. A ${duration_minutes}-minute appointment can start at any time.${hoursSuffix}` })
     }
 
     const busyTimes = busy
@@ -83,7 +94,7 @@ export async function POST(
       .join(', ')
 
     return NextResponse.json({
-      result: `On ${date}, the calendar is busy during: ${busyTimes}. For a ${duration_minutes}-minute appointment, do NOT offer a start time within these ranges (it would overlap the busy periods): ${cannotStartTimes}. Any start time outside those ranges is safe to book.`,
+      result: `On ${date}, the calendar is busy during: ${busyTimes}. For a ${duration_minutes}-minute appointment, do NOT offer a start time within these ranges (it would overlap the busy periods): ${cannotStartTimes}. Any start time outside those ranges is safe to book.${hoursSuffix}`,
     })
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err)

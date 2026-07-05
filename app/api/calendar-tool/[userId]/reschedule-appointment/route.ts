@@ -3,6 +3,7 @@ import { clerkClient } from '@clerk/nextjs/server'
 import { google } from 'googleapis'
 import { createAdminSupabaseClient } from '@/Backend/supabase-admin'
 import { verifyWebhookSecret } from '@/Backend/verify-webhook-secret'
+import { checkWithinBusinessHours } from '@/Backend/business-hours'
 
 export async function POST(
   req: NextRequest,
@@ -117,6 +118,11 @@ export async function POST(
   }
 
   const duration_minutes: number = service.duration ?? 60
+
+  const hoursCheck = await checkWithinBusinessHours(admin, tenant.elevenlabs_agent_id, date, time, duration_minutes)
+  if (!hoursCheck.ok) {
+    return NextResponse.json({ error: hoursCheck.message }, { status: 409 })
+  }
 
   // Connect to Google Calendar
   const clerk = await clerkClient()

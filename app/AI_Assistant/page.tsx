@@ -9,13 +9,32 @@ type Service = {
   price: number | "";
 };
 
+type BusinessHourWindow = {
+  key: string;
+  day_of_week: number;
+  open_time: string;
+  close_time: string;
+};
+
 type AiAssistantData = {
   business_name: string | null;
   ai_name: string | null;
   agent_prompt: string | null;
   elevenlabs_agent_id: string | null;
   services: Service[];
+  business_hours: Array<{ id?: string; day_of_week: number; open_time: string; close_time: string }>;
 };
+
+const DAY_LABELS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+function withKeys(hours: AiAssistantData["business_hours"]): BusinessHourWindow[] {
+  return hours.map((h) => ({
+    key: h.id ?? `new-${Math.random().toString(36).slice(2)}`,
+    day_of_week: h.day_of_week,
+    open_time: h.open_time,
+    close_time: h.close_time,
+  }));
+}
 
 export default function AIAssistantPage() {
   const [companyName, setCompanyName] = useState("");
@@ -23,6 +42,7 @@ export default function AIAssistantPage() {
   const [promptText, setPromptText] = useState("");
   const [agentLink, setAgentLink] = useState("");
   const [services, setServices] = useState<Service[]>([]);
+  const [businessHours, setBusinessHours] = useState<BusinessHourWindow[]>([]);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -42,6 +62,7 @@ export default function AIAssistantPage() {
         setPromptText(data.agent_prompt ?? "");
         setAgentLink(data.elevenlabs_agent_id ?? "");
         setServices(data.services ?? []);
+        setBusinessHours(withKeys(data.business_hours ?? []));
       } catch (error) {
         console.error(error);
         setMessage(typeof error === "string" ? error : (error as Error).message);
@@ -73,6 +94,21 @@ export default function AIAssistantPage() {
     );
   }
 
+  function addBusinessHourWindow(day: number) {
+    setBusinessHours((prev) => [
+      ...prev,
+      { key: `new-${Math.random().toString(36).slice(2)}`, day_of_week: day, open_time: "09:00", close_time: "17:00" },
+    ]);
+  }
+
+  function removeBusinessHourWindow(key: string) {
+    setBusinessHours((prev) => prev.filter((w) => w.key !== key));
+  }
+
+  function updateBusinessHourWindow(key: string, field: "open_time" | "close_time", value: string) {
+    setBusinessHours((prev) => prev.map((w) => (w.key === key ? { ...w, [field]: value } : w)));
+  }
+
   const handleSave = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setMessage("");
@@ -85,6 +121,17 @@ export default function AIAssistantPage() {
     for (const s of services) {
       if (!s.name.trim() || s.duration === "" || s.price === "") {
         setMessage("Please fill in all service fields (name, duration, and price).");
+        return;
+      }
+    }
+
+    for (const w of businessHours) {
+      if (!w.open_time || !w.close_time) {
+        setMessage("Please fill in all business hour fields.");
+        return;
+      }
+      if (w.open_time >= w.close_time) {
+        setMessage(`Business hours on ${DAY_LABELS[w.day_of_week]} must open before they close.`);
         return;
       }
     }
@@ -103,6 +150,11 @@ export default function AIAssistantPage() {
             duration: Number(s.duration),
             price: Number(s.price),
           })),
+          business_hours: businessHours.map((w) => ({
+            day_of_week: w.day_of_week,
+            open_time: w.open_time,
+            close_time: w.close_time,
+          })),
         }),
       });
 
@@ -117,6 +169,7 @@ export default function AIAssistantPage() {
       setPromptText(updated.agent_prompt ?? "");
       setAgentLink(updated.elevenlabs_agent_id ?? "");
       setServices(updated.services ?? []);
+      setBusinessHours(withKeys(updated.business_hours ?? []));
       setMessage("Settings and services saved successfully.");
     } catch (error) {
       console.error(error);
@@ -258,6 +311,85 @@ export default function AIAssistantPage() {
                   ))}
                 </div>
               )}
+            </div>
+
+            {/* Business Hours */}
+            <div className="rounded-3xl border border-zinc-700 bg-zinc-800 p-6">
+              <div className="mb-4">
+                <span className="text-sm font-medium text-zinc-200">Business Hours</span>
+                <p className="mt-1 text-xs text-zinc-500">
+                  Add one or more open/close windows per day (e.g. 8:00–13:00 and 14:00–22:00). The AI will not book or reschedule appointments outside these windows. Leave a day with no windows to mark it closed. If no hours are added at all, the AI is unrestricted.
+                </p>
+              </div>
+
+              <div className="space-y-4">
+                {DAY_LABELS.map((label, day) => {
+                  const windows = businessHours.filter((w) => w.day_of_week === day);
+                  return (
+                    <div key={day} className="rounded-2xl border border-zinc-700 bg-zinc-900 p-4">
+                      <div className="mb-3 flex items-center justify-between">
+                        <span className="text-sm font-medium text-zinc-200">{label}</span>
+                        <button
+                          type="button"
+                          onClick={() => addBusinessHourWindow(day)}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-zinc-600 bg-zinc-700 px-3 py-1 text-xs font-medium text-white transition hover:bg-zinc-600"
+                        >
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            viewBox="0 0 20 20"
+                            fill="currentColor"
+                            className="h-3.5 w-3.5"
+                          >
+                            <path d="M10.75 4.75a.75.75 0 0 0-1.5 0v4.5h-4.5a.75.75 0 0 0 0 1.5h4.5v4.5a.75.75 0 0 0 1.5 0v-4.5h4.5a.75.75 0 0 0 0-1.5h-4.5v-4.5Z" />
+                          </svg>
+                          Add Window
+                        </button>
+                      </div>
+
+                      {windows.length === 0 ? (
+                        <p className="text-xs text-zinc-500">Closed</p>
+                      ) : (
+                        <div className="space-y-2">
+                          {windows.map((w) => (
+                            <div key={w.key} className="grid grid-cols-[1fr_1fr_36px] items-center gap-3">
+                              <input
+                                type="time"
+                                value={w.open_time}
+                                onChange={(e) => updateBusinessHourWindow(w.key, "open_time", e.target.value)}
+                                className="w-full rounded-xl border border-zinc-600 bg-zinc-700 px-3 py-2 text-sm text-white outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                              />
+                              <input
+                                type="time"
+                                value={w.close_time}
+                                onChange={(e) => updateBusinessHourWindow(w.key, "close_time", e.target.value)}
+                                className="w-full rounded-xl border border-zinc-600 bg-zinc-700 px-3 py-2 text-sm text-white outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => removeBusinessHourWindow(w.key)}
+                                className="flex h-9 w-9 items-center justify-center rounded-xl border border-zinc-600 bg-zinc-700 text-zinc-400 transition hover:border-red-500/50 hover:bg-red-500/10 hover:text-red-400"
+                              >
+                                <svg
+                                  xmlns="http://www.w3.org/2000/svg"
+                                  viewBox="0 0 20 20"
+                                  fill="currentColor"
+                                  className="h-4 w-4"
+                                >
+                                  <path
+                                    fillRule="evenodd"
+                                    d="M8.75 1A2.75 2.75 0 0 0 6 3.75v.443c-.795.077-1.584.176-2.365.298a.75.75 0 1 0 .23 1.482l.149-.022.841 10.518A2.75 2.75 0 0 0 7.596 19h4.807a2.75 2.75 0 0 0 2.742-2.53l.841-10.52.149.023a.75.75 0 0 0 .23-1.482A41.03 41.03 0 0 0 14 4.193V3.75A2.75 2.75 0 0 0 11.25 1h-2.5ZM10 4c.84 0 1.673.025 2.5.075V3.75c0-.69-.56-1.25-1.25-1.25h-2.5c-.69 0-1.25.56-1.25 1.25v.325C8.327 4.025 9.16 4 10 4ZM8.58 7.72a.75.75 0 0 0-1.5.06l.3 7.5a.75.75 0 1 0 1.5-.06l-.3-7.5Zm4.34.06a.75.75 0 1 0-1.5-.06l-.3 7.5a.75.75 0 1 0 1.5.06l.3-7.5Z"
+                                    clipRule="evenodd"
+                                  />
+                                </svg>
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
 
             <label className="block">
