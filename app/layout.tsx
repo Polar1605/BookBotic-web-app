@@ -19,7 +19,6 @@ export default function RootLayout({
                 <img src="/bookbotic_robot.png" alt="BookBotics" className="h-30 w-30" />
               </Link>
               <Show when="signed-in">
-                <Link href="/Account" className="text-white rounded-full font-medium text-sm sm:text-base cursor-pointer">Account</Link>
                 <Link href="/Dashboard" className="text-white rounded-full font-medium text-sm sm:text-base cursor-pointer">Dashboard</Link>
                 <Link href="/AI_Assistant" className="text-white rounded-full font-medium text-sm sm:text-base cursor-pointer">AI Assistant</Link>
               </Show>

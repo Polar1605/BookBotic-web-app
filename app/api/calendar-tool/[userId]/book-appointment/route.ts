@@ -14,7 +14,7 @@ export async function POST(
 
   const { userId } = await params
   const body = await req.json()
-  const { date, time, customer_name, phone_number, service_id } = body
+  const { date, time, customer_name, phone_number, service_id, conversation_id } = body
 
   if (!service_id) {
     return NextResponse.json({ error: 'service_id is required. Please ask the customer which service they want.' }, { status: 400 })
@@ -109,6 +109,7 @@ export async function POST(
       phone_numer: parseInt(phone_number.replace(/\D/g, ''), 10) || null,
       google_event_id: googleEventId,
       status: 'confirmed',
+      elevenlabs_conversation_id: conversation_id ?? null,
     })
 
   if (bookingErr) {

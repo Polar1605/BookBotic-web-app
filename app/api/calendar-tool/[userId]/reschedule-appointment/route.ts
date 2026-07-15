@@ -14,7 +14,7 @@ export async function POST(
 
   const { userId } = await params
   const body = await req.json()
-  const { google_event_id, date, time, service_id, phone_number, old_service, current_date } = body
+  const { google_event_id, date, time, service_id, phone_number, old_service, current_date, conversation_id } = body
 
   if (!date || !time || !phone_number) {
     return NextResponse.json({ error: 'date, time, and phone_number are all required.' }, { status: 400 })
@@ -194,6 +194,7 @@ export async function POST(
       phone_numer: booking.phone_numer,
       google_event_id: googleEventId,
       status: 'confirmed',
+      elevenlabs_conversation_id: conversation_id ?? null,
     })
 
   if (bookingErr) {

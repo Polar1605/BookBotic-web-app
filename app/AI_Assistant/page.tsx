@@ -195,7 +195,8 @@ export default function AIAssistantPage() {
           <form className="space-y-6" onSubmit={handleSave}>
             <div className="grid gap-4 md:grid-cols-2">
               <label className="block">
-                <span className="mb-2 block text-sm font-medium text-zinc-200">Company Name</span>
+                <span className="mb-1 block text-sm font-medium text-zinc-200">Company Name</span>
+                <p className="mb-2 text-xs text-zinc-500">The business the AI will speak on behalf of.</p>
                 <input
                   type="text"
                   value={companyName}
@@ -206,7 +207,8 @@ export default function AIAssistantPage() {
               </label>
 
               <label className="block">
-                <span className="mb-2 block text-sm font-medium text-zinc-200">AI Name</span>
+                <span className="mb-1 block text-sm font-medium text-zinc-200">AI Name</span>
+                <p className="mb-2 text-xs text-zinc-500">What the assistant calls itself when talking to callers.</p>
                 <input
                   type="text"
                   value={assistantName}
@@ -218,7 +220,11 @@ export default function AIAssistantPage() {
             </div>
 
             <label className="block">
-              <span className="mb-2 block text-sm font-medium text-zinc-200">AI Prompt</span>
+              <span className="mb-1 block text-sm font-medium text-zinc-200">AI Prompt</span>
+              <p className="mb-2 text-xs text-zinc-500">
+                Instructions for how the assistant should behave, what tone to use, and anything it should always
+                mention or avoid. This drives every conversation the AI has.
+              </p>
               <textarea
                 value={promptText}
                 onChange={(event) => setPromptText(event.target.value)}
@@ -231,7 +237,13 @@ export default function AIAssistantPage() {
             {/* Services */}
             <div className="rounded-3xl border border-zinc-700 bg-zinc-800 p-6">
               <div className="mb-4 flex items-center justify-between">
-                <span className="text-sm font-medium text-zinc-200">Services</span>
+                <div>
+                  <span className="text-sm font-medium text-zinc-200">Services</span>
+                  <p className="mt-1 text-xs text-zinc-500">
+                    Add each service you offer with its duration and price. The AI uses this list to book and
+                    quote customers, so it must have at least one service before it can take bookings.
+                  </p>
+                </div>
                 <button
                   type="button"
                   onClick={addService}
@@ -393,7 +405,10 @@ export default function AIAssistantPage() {
             </div>
 
             <label className="block">
-              <span className="mb-2 block text-sm font-medium text-zinc-200">Agent Link</span>
+              <span className="mb-1 block text-sm font-medium text-zinc-200">Agent Link</span>
+              <p className="mb-2 text-xs text-zinc-500">
+                The public link to talk to your AI agent directly. Auto-generated and read-only.
+              </p>
               <input
                 type="text"
                 value={agentLink ? `https://elevenlabs.io/app/talk-to?agent_id=${agentLink}` : ""}
