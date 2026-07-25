@@ -102,7 +102,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="border-t border-line">
+      <section>
         <div className="mx-auto max-w-6xl px-6 py-20">
           <Reveal>
             <h2 className="font-display text-3xl font-semibold text-ink">How it works</h2>
@@ -119,7 +119,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="border-t border-line bg-surface/40">
+      <section>
         <div className="mx-auto max-w-6xl px-6 py-20">
           <div className="grid gap-6 md:grid-cols-3">
             {FEATURES.map((feature, i) => (
@@ -134,7 +134,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="border-t border-line">
+      <section>
         <div className="mx-auto max-w-6xl px-6 py-24 text-center">
           <Reveal className="flex flex-col items-center">
             <h2 className="font-display text-3xl font-semibold text-ink md:text-4xl">Stop losing jobs to voicemail.</h2>

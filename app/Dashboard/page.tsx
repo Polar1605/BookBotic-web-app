@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Waveform from "../components/Waveform";
 
 type CallSummary = {
   conversation_id: string;
   caller_number: string | null;
+  customer_name: string | null;
+  customer_phone: string | null;
   call_duration_secs: number | null;
   booked: boolean;
   call_successful: string | null;
@@ -31,12 +33,25 @@ type CallDetail = CallSummary & {
 };
 
 const LIMIT = 20;
+const MIN_YEAR = 2026;
+const MONTH_LABELS = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
 
 function formatDuration(secs: number | null) {
   if (!secs && secs !== 0) return "—";
   const m = Math.floor(secs / 60);
   const s = Math.round(secs % 60);
   return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+function formatCallerName(call: Pick<CallSummary, "customer_name">) {
+  return call.customer_name ?? "Unknown";
+}
+
+function formatCallerPhone(call: Pick<CallSummary, "customer_phone" | "caller_number">) {
+  return call.customer_phone ?? call.caller_number ?? "—";
 }
 
 function formatDateTime(iso: string | null) {
@@ -71,7 +86,80 @@ function useCountUp(target: number, enabled: boolean, duration = 700) {
   return value;
 }
 
+function SelectPill({
+  value,
+  options,
+  onChange,
+  divider = false,
+}: {
+  value: number;
+  options: { value: number; label: string }[];
+  onChange: (value: number) => void;
+  divider?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function handleClick(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, [open]);
+
+  const current = options.find((o) => o.value === value);
+
+  return (
+    <div ref={ref} className={`relative ${divider ? "border-r border-accent/20" : ""}`}>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-accent/10"
+      >
+        {current?.label}
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 20 20"
+          fill="currentColor"
+          className={`h-3.5 w-3.5 text-accent-bright transition-transform ${open ? "rotate-180" : ""}`}
+        >
+          <path
+            fillRule="evenodd"
+            d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+            clipRule="evenodd"
+          />
+        </svg>
+      </button>
+      {open && (
+        <div className="absolute left-0 top-full z-10 min-w-full rounded-b-2xl border border-t-0 border-accent/25 bg-surface-2 p-1 shadow-2xl shadow-black/50">
+          {options.map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              onClick={() => {
+                onChange(o.value);
+                setOpen(false);
+              }}
+              className={`block w-full whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm transition-colors ${
+                o.value === value ? "bg-accent/20 text-accent-bright" : "text-ink hover:bg-surface-3"
+              }`}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function DashboardPage() {
+  const now = new Date();
+  const currentYear = now.getUTCFullYear();
+  const currentMonth = now.getUTCMonth() + 1;
+
   const [calls, setCalls] = useState<CallSummary[]>([]);
   const [stats, setStats] = useState<CallStats | null>(null);
   const [total, setTotal] = useState(0);
@@ -79,15 +167,39 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const [selectedYear, setSelectedYear] = useState(currentYear);
+  const [selectedMonth, setSelectedMonth] = useState(currentMonth);
+
   const [selected, setSelected] = useState<CallDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+
+  const yearOptions = [];
+  for (let y = currentYear; y >= MIN_YEAR; y--) yearOptions.push(y);
+
+  const maxMonthForSelectedYear = selectedYear === currentYear ? currentMonth : 12;
+  const monthOptions = MONTH_LABELS.slice(0, maxMonthForSelectedYear).map((label, i) => ({ value: i + 1, label }));
+
+  function handleYearChange(year: number) {
+    setSelectedYear(year);
+    const maxMonth = year === currentYear ? currentMonth : 12;
+    setSelectedMonth((m) => Math.min(m, maxMonth));
+    setPage(1);
+  }
+
+  function handleMonthChange(month: number) {
+    setSelectedMonth(month);
+    setPage(1);
+  }
 
   useEffect(() => {
     async function loadCalls() {
       setLoading(true);
       setError("");
       try {
-        const response = await fetch(`/api/dashboard/calls?page=${page}&limit=${LIMIT}`, { cache: "no-store" });
+        const response = await fetch(
+          `/api/dashboard/calls?page=${page}&limit=${LIMIT}&month=${selectedMonth}&year=${selectedYear}`,
+          { cache: "no-store" }
+        );
         if (!response.ok) {
           const errorData = await response.json().catch(() => ({}));
           throw new Error(errorData?.error ?? "Failed to load call activity.");
@@ -103,7 +215,7 @@ export default function DashboardPage() {
       }
     }
     loadCalls();
-  }, [page]);
+  }, [page, selectedMonth, selectedYear]);
 
   async function openCall(conversationId: string) {
     setDetailLoading(true);
@@ -125,12 +237,24 @@ export default function DashboardPage() {
   const totalPages = Math.max(1, Math.ceil(total / LIMIT));
 
   return (
-    <main className="min-h-screen bg-canvas p-6 text-ink">
+    <main className="min-h-screen bg-canvas-wash p-6 text-ink">
       <div className="mx-auto max-w-5xl">
         <h1 className="animate-fade-in-up mb-1 font-display text-3xl font-semibold">Call Activity</h1>
-        <p className="animate-fade-in-up mb-8 text-muted" style={{ animationDelay: "60ms" }}>
+        <p className="animate-fade-in-up mb-6 text-muted" style={{ animationDelay: "60ms" }}>
           See how many calls your AI assistant is handling and converting into bookings.
         </p>
+
+        <div
+          className="animate-fade-in-up relative z-20 mb-8 flex w-fit items-center overflow-visible rounded-full border border-accent/25 bg-surface-2"
+          style={{ animationDelay: "80ms" }}
+        >
+          <SelectPill value={selectedMonth} options={monthOptions} onChange={handleMonthChange} divider />
+          <SelectPill
+            value={selectedYear}
+            options={yearOptions.map((y) => ({ value: y, label: String(y) }))}
+            onChange={handleYearChange}
+          />
+        </div>
 
         <div className="mb-8 grid grid-cols-2 gap-4 md:grid-cols-4">
           <StatCard label="Total Calls" value={stats?.total_calls ?? null} delay={0} />
@@ -161,7 +285,8 @@ export default function DashboardPage() {
               {Array.from({ length: 5 }).map((_, i) => (
                 <div key={i} className="flex items-center gap-4 rounded-2xl border border-line px-4 py-3.5">
                   <div className="h-3 w-20 animate-shimmer rounded-md" />
-                  <div className="h-3 w-24 animate-shimmer rounded-md" />
+                  <div className="h-3 w-16 animate-shimmer rounded-md" />
+                  <div className="h-3 w-20 animate-shimmer rounded-md" />
                   <div className="h-3 w-12 animate-shimmer rounded-md" />
                   <div className="ml-auto h-5 w-16 animate-shimmer rounded-full" />
                 </div>
@@ -169,7 +294,10 @@ export default function DashboardPage() {
             </div>
           ) : calls.length === 0 ? (
             <div className="animate-fade-in rounded-2xl border border-line bg-surface-2 px-6 py-8 text-center text-faint">
-              No calls yet. Once your AI assistant starts taking calls, they will show up here.
+              No calls in {MONTH_LABELS[selectedMonth - 1]} {selectedYear}.
+              {selectedYear === currentYear && selectedMonth === currentMonth
+                ? " Once your AI assistant starts taking calls, they will show up here."
+                : " Try a different month."}
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -178,6 +306,7 @@ export default function DashboardPage() {
                   <tr className="text-xs text-faint">
                     <th className="pb-3 pr-4 font-medium">Date</th>
                     <th className="pb-3 pr-4 font-medium">Caller</th>
+                    <th className="pb-3 pr-4 font-medium">Phone</th>
                     <th className="pb-3 pr-4 font-medium">Duration</th>
                     <th className="pb-3 font-medium">Outcome</th>
                   </tr>
@@ -191,7 +320,8 @@ export default function DashboardPage() {
                       style={{ animationDelay: `${Math.min(i * 35, 350)}ms` }}
                     >
                       <td className="py-3 pr-4 font-mono text-xs text-muted">{formatDateTime(call.started_at ?? call.created_at)}</td>
-                      <td className="py-3 pr-4 font-mono text-xs text-muted">{call.caller_number ?? "Unknown"}</td>
+                      <td className="py-3 pr-4 font-mono text-xs text-muted">{formatCallerName(call)}</td>
+                      <td className="py-3 pr-4 font-mono text-xs text-muted">{formatCallerPhone(call)}</td>
                       <td className="py-3 pr-4 font-mono text-xs text-muted">{formatDuration(call.call_duration_secs)}</td>
                       <td className="py-3">
                         {call.booked ? (
@@ -255,8 +385,8 @@ export default function DashboardPage() {
                 <h2 className="font-display text-lg font-semibold text-ink">Call Transcript</h2>
                 {selected ? (
                   <p className="mt-1 font-mono text-xs text-faint">
-                    {formatDateTime(selected.started_at ?? selected.created_at)} · {selected.caller_number ?? "Unknown caller"} ·{" "}
-                    {formatDuration(selected.call_duration_secs)}
+                    {formatDateTime(selected.started_at ?? selected.created_at)} · {formatCallerName(selected)} ·{" "}
+                    {formatCallerPhone(selected)} · {formatDuration(selected.call_duration_secs)}
                   </p>
                 ) : null}
               </div>
@@ -336,7 +466,7 @@ function StatCard({
       {value === null ? (
         <div className="mt-3 h-8 w-16 animate-shimmer rounded-lg" />
       ) : (
-        <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-ink">
+        <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-accent-bright">
           {format ? format(animated) : String(Math.round(animated))}
         </p>
       )}

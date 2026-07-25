@@ -13,7 +13,7 @@ export default function SiteHeader() {
   }
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-surface/90 backdrop-blur-md">
+    <header className="sticky top-0 z-40 bg-surface/90 backdrop-blur-md">
       <div className="mx-auto flex h-18 max-w-6xl items-center justify-between px-6">
         <div className="flex items-center gap-8">
           <Link href="/" className="flex items-center gap-2.5">
@@ -44,6 +44,10 @@ export default function SiteHeader() {
           </Show>
         </div>
       </div>
+      <div
+        className="h-px w-full bg-gradient-to-r from-transparent via-accent to-transparent shadow-[0_2px_16px_-2px_rgba(47,111,237,0.5)]"
+        aria-hidden
+      />
     </header>
   );
 }

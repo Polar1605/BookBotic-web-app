@@ -45,10 +45,10 @@ export default function TalkPage() {
 
   if (load.status === "loading") {
     return (
-      <main className="flex min-h-dvh items-center justify-center bg-canvas px-4">
-        <div className="w-full max-w-md animate-fade-in-up rounded-3xl border border-line bg-surface p-8">
-          <div className="mx-auto mb-4 h-6 w-40 animate-pulse rounded-full bg-surface-3" />
-          <div className="mx-auto h-4 w-28 animate-pulse rounded-full bg-surface-3" />
+      <main className="min-h-dvh bg-white px-5 pt-10">
+        <div className="mx-auto max-w-sm text-center">
+          <div className="mx-auto mb-3 h-6 w-40 animate-pulse rounded-full bg-gray-200" />
+          <div className="mx-auto h-4 w-28 animate-pulse rounded-full bg-gray-200" />
         </div>
       </main>
     );
@@ -56,10 +56,10 @@ export default function TalkPage() {
 
   if (load.status === "unavailable") {
     return (
-      <main className="flex min-h-dvh items-center justify-center bg-canvas px-4">
-        <div className="w-full max-w-md animate-fade-in-up rounded-3xl border border-line bg-surface p-8 text-center">
-          <p className="text-lg font-medium text-ink">This assistant isn&apos;t available</p>
-          <p className="mt-2 text-sm text-muted">
+      <main className="min-h-dvh bg-white px-5 pt-10">
+        <div className="mx-auto max-w-sm text-center">
+          <h1 className="text-lg font-medium text-gray-900">This assistant isn&apos;t available</h1>
+          <p className="mt-2 text-sm text-gray-500">
             The link may be incorrect or the assistant hasn&apos;t been set up yet.
           </p>
         </div>
@@ -68,26 +68,31 @@ export default function TalkPage() {
   }
 
   const { info } = load;
+  const heading = info.business_name ?? info.ai_name ?? "our AI assistant";
+  const showSubtitle = Boolean(info.business_name && info.ai_name);
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-canvas px-4">
+    <main className="min-h-dvh bg-white px-5 pt-10">
       <Script
         src="https://unpkg.com/@elevenlabs/convai-widget-embed@0.14.12"
         strategy="afterInteractive"
         onError={() => setWidgetFailed(true)}
       />
-      <div className="w-full max-w-md animate-fade-in-up rounded-3xl border border-line bg-surface p-8 text-center">
-        <h1 className="text-2xl font-semibold text-ink">
-          Talk to {info.ai_name ?? "our assistant"}
-        </h1>
-        {info.business_name && (
-          <p className="mt-1 text-sm text-muted">{info.business_name}</p>
+      <div className="mx-auto max-w-sm text-center">
+        <div className="mb-5 flex items-center justify-center gap-2">
+          <img src="/bookbotic_robot.png" alt="" className="h-7 w-7" />
+          <span className="text-lg font-semibold text-gray-600">BookBotics</span>
+        </div>
+        <h1 className="font-display text-2xl font-semibold text-gray-900">{heading}</h1>
+        {widgetFailed ? (
+          <p className="mt-2 text-sm text-gray-500">
+            Couldn&apos;t load the call widget. Please refresh the page.
+          </p>
+        ) : (
+          showSubtitle && (
+            <p className="mt-2 text-sm text-gray-500">Talk to {info.ai_name}</p>
+          )
         )}
-        <p className="mt-6 text-sm text-muted">
-          {widgetFailed
-            ? "Couldn't load the call widget. Please refresh the page."
-            : "Use the call widget below to start talking."}
-        </p>
       </div>
       {!widgetFailed && (
         <elevenlabs-convai
