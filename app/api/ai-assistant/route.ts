@@ -117,7 +117,7 @@ export async function GET() {
     ? await fetchBusinessHours(tenant.elevenlabs_agent_id)
     : []
 
-  return new Response(JSON.stringify({ ...tenant, services, business_hours }), {
+  return new Response(JSON.stringify({ id: userId, ...tenant, services, business_hours }), {
     status: 200,
     headers: { 'Content-Type': 'application/json' },
   })
@@ -241,7 +241,7 @@ export async function PATCH(req: Request) {
     )
   }
 
-  return new Response(JSON.stringify({ ...tenant, services, business_hours }), {
+  return new Response(JSON.stringify({ id: userId, ...tenant, services, business_hours }), {
     status: 200,
     headers: { 'Content-Type': 'application/json' },
   })

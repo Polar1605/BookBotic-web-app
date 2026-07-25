@@ -17,6 +17,7 @@ type BusinessHourWindow = {
 };
 
 type AiAssistantData = {
+  id: string;
   business_name: string | null;
   ai_name: string | null;
   agent_prompt: string | null;
@@ -40,7 +41,8 @@ export default function AIAssistantPage() {
   const [companyName, setCompanyName] = useState("");
   const [assistantName, setAssistantName] = useState("");
   const [promptText, setPromptText] = useState("");
-  const [agentLink, setAgentLink] = useState("");
+  const [userId, setUserId] = useState("");
+  const [agentId, setAgentId] = useState("");
   const [services, setServices] = useState<Service[]>([]);
   const [businessHours, setBusinessHours] = useState<BusinessHourWindow[]>([]);
   const [message, setMessage] = useState("");
@@ -60,7 +62,8 @@ export default function AIAssistantPage() {
         setCompanyName(data.business_name ?? "");
         setAssistantName(data.ai_name ?? "");
         setPromptText(data.agent_prompt ?? "");
-        setAgentLink(data.elevenlabs_agent_id ?? "");
+        setUserId(data.id ?? "");
+        setAgentId(data.elevenlabs_agent_id ?? "");
         setServices(data.services ?? []);
         setBusinessHours(withKeys(data.business_hours ?? []));
       } catch (error) {
@@ -167,7 +170,8 @@ export default function AIAssistantPage() {
       setCompanyName(updated.business_name ?? "");
       setAssistantName(updated.ai_name ?? "");
       setPromptText(updated.agent_prompt ?? "");
-      setAgentLink(updated.elevenlabs_agent_id ?? "");
+      setUserId(updated.id ?? "");
+      setAgentId(updated.elevenlabs_agent_id ?? "");
       setServices(updated.services ?? []);
       setBusinessHours(withKeys(updated.business_hours ?? []));
       setMessage("Settings and services saved successfully.");
@@ -251,7 +255,7 @@ export default function AIAssistantPage() {
                   </p>
                   <input
                     type="text"
-                    value={agentLink ? `https://elevenlabs.io/app/talk-to?agent_id=${agentLink}` : ""}
+                    value={userId && agentId && process.env.NEXT_PUBLIC_APP_URL ? `${process.env.NEXT_PUBLIC_APP_URL}/talk/${userId}` : ""}
                     readOnly
                     className="w-full rounded-2xl border border-line bg-surface-2 px-4 py-3 font-mono text-sm text-faint outline-none"
                   />
