@@ -57,7 +57,7 @@ export async function POST(
     return NextResponse.json({ result: 'No upcoming bookings found for that phone number.' })
   }
 
-  const list = bookings.map((b: any) => ({
+  const list = bookings.map((b) => ({
     google_event_id: b.google_event_id,
     customer_name: b.customer_name,
     service: b.service,

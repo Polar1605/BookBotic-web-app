@@ -167,7 +167,10 @@ export async function createAgentAction() {
     },
   ]
 
-  const agentId = (tenant as any)['elevenlabs_agent_id'] ?? (tenant as any)['elevenlabs agent id'] ?? null
+  // Indexed access, not dot access: the column was originally created with spaces in
+  // its name, so both spellings have to be tolerated for older tenant rows.
+  const tenantRow = tenant as Record<string, unknown>
+  const agentId = (tenantRow['elevenlabs_agent_id'] ?? tenantRow['elevenlabs agent id'] ?? null) as string | null
 
   if (!agentId) {
     const response = await elevenlabs.conversationalAi.agents.create({

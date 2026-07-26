@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      # ESLint is not part of `next build` as of Next 16 (there is no `next lint`
+      # anymore), so a lint error would otherwise reach production unnoticed.
+      - name: Lint
+        run: npm run lint
+
+      # `next build` typechecks too, but this fails in seconds instead of minutes
+      # and runs on branches before anything is deployed.
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      # No build step on purpose: Vercel already builds every push, and a build
+      # here would need all of .env (Clerk, Supabase, ElevenLabs) as repo secrets
+      # for no extra signal. No test step yet — add `npm test` here when there is
+      # a test suite to run.

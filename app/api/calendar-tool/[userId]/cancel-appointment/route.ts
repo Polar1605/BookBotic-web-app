@@ -4,6 +4,11 @@ import { google } from 'googleapis'
 import { createAdminSupabaseClient } from '@/Backend/supabase-admin'
 import { verifyWebhookSecret } from '@/Backend/verify-webhook-secret'
 
+// googleapis rejects with an error carrying an HTTP code rather than a typed class,
+// so this is the shape we actually read off it. Optional throughout because a
+// non-Google failure (network, abort) lands in the same catch.
+type GoogleApiError = { code?: number; status?: number; message?: string } | null | undefined
+
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ userId: string }> }
@@ -100,10 +105,11 @@ export async function POST(
 
   try {
     await calendar.events.delete({ calendarId: 'primary', eventId: booking.google_event_id })
-  } catch (calErr: any) {
+  } catch (calErr) {
     // If the event is already gone from Calendar, still mark it cancelled in DB
-    if (calErr?.code !== 410 && calErr?.status !== 404) {
-      return NextResponse.json({ error: `Failed to delete calendar event: ${calErr.message}` }, { status: 500 })
+    const err = calErr as GoogleApiError
+    if (err?.code !== 410 && err?.status !== 404) {
+      return NextResponse.json({ error: `Failed to delete calendar event: ${err?.message}` }, { status: 500 })
     }
   }
 

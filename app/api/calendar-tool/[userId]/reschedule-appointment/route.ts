@@ -184,9 +184,10 @@ export async function POST(
   // The new slot is genuinely free, so it is now safe to release the original one.
   try {
     await calendar.events.delete({ calendarId: 'primary', eventId: booking.google_event_id })
-  } catch (calErr: any) {
-    if (calErr?.code !== 410 && calErr?.status !== 404) {
-      return NextResponse.json({ error: `Failed to cancel the original appointment: ${calErr.message}` }, { status: 500 })
+  } catch (calErr) {
+    const err = calErr as GoogleApiError
+    if (err?.code !== 410 && err?.status !== 404) {
+      return NextResponse.json({ error: `Failed to cancel the original appointment: ${err?.message}` }, { status: 500 })
     }
   }
 
@@ -233,6 +234,11 @@ export async function POST(
 }
 
 type Interval = { start: number; end: number }
+
+// googleapis rejects with an error carrying an HTTP code rather than a typed class,
+// so this is the shape we actually read off it. Optional throughout because a
+// non-Google failure (network, abort) lands in the same catch.
+type GoogleApiError = { code?: number; status?: number; message?: string } | null | undefined
 
 // Removes `cut` from `block`, returning whatever busy time is left over. Used to
 // discount the appointment being rescheduled from its own conflict check.

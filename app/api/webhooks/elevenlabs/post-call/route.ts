@@ -2,6 +2,24 @@ import { NextRequest, NextResponse } from 'next/server'
 import { ElevenLabsClient } from '@elevenlabs/elevenlabs-js'
 import { createAdminSupabaseClient } from '@/Backend/supabase-admin'
 
+// The subset of ElevenLabs' post_call_transcription payload this route reads. Every
+// field is optional because the payload is validated by signature, not by schema —
+// a missing field means "absent", never "trust it".
+type PostCallMetadata = {
+  call_duration_secs?: number | null
+  start_time_unix_secs?: number | null
+  phone_call?: { external_number?: string | null } | null
+}
+type PostCallAnalysis = { call_successful?: string | null }
+type PostCallData = {
+  agent_id?: string | null
+  conversation_id?: string | null
+  transcript?: unknown
+  metadata?: PostCallMetadata | null
+  analysis?: PostCallAnalysis | null
+}
+type PostCallEvent = { type?: string; data?: PostCallData | null }
+
 // Public route (see proxy.ts's /api/webhooks/(.*) pattern), called by ElevenLabs after
 // every call. One shared endpoint for all tenants — resolved via agent_id in the payload.
 export async function POST(req: NextRequest) {
@@ -19,7 +37,7 @@ export async function POST(req: NextRequest) {
   const rawBody = await req.text()
 
   const elevenlabs = new ElevenLabsClient()
-  let event: any
+  let event: PostCallEvent
   try {
     event = await elevenlabs.webhooks.constructEvent(rawBody, sigHeader, secret)
   } catch (err) {
@@ -32,7 +50,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ received: true })
   }
 
-  const data = event.data ?? {}
+  const data: PostCallData = event.data ?? {}
   const agentId: string | null = data.agent_id ?? null
   const conversationId: string | null = data.conversation_id ?? null
   if (!agentId || !conversationId) {
@@ -64,8 +82,8 @@ export async function POST(req: NextRequest) {
     .limit(1)
     .maybeSingle()
 
-  const metadata = data.metadata ?? {}
-  const analysis = data.analysis ?? {}
+  const metadata: PostCallMetadata = data.metadata ?? {}
+  const analysis: PostCallAnalysis = data.analysis ?? {}
 
   const { error: upsertErr } = await admin
     .from('calls')
