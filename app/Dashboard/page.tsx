@@ -200,6 +200,12 @@ export default function DashboardPage() {
           `/api/dashboard/calls?page=${page}&limit=${LIMIT}&month=${selectedMonth}&year=${selectedYear}`,
           { cache: "no-store" }
         );
+        if (response.status === 401) {
+          // Session expired. Reloading lets the proxy route us through sign-in
+          // instead of leaving a stale-looking dashboard on screen.
+          window.location.reload();
+          return;
+        }
         if (!response.ok) {
           const errorData = await response.json().catch(() => ({}));
           throw new Error(errorData?.error ?? "Failed to load call activity.");
@@ -221,6 +227,10 @@ export default function DashboardPage() {
     setDetailLoading(true);
     try {
       const response = await fetch(`/api/dashboard/calls/${conversationId}`, { cache: "no-store" });
+      if (response.status === 401) {
+        window.location.reload();
+        return;
+      }
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
         throw new Error(errorData?.error ?? "Failed to load call transcript.");

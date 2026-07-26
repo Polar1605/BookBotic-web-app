@@ -18,21 +18,25 @@ export async function POST(
 
     const admin = createAdminSupabaseClient()
 
-    let duration_minutes = 60
-    if (service_id) {
-      const { data: service } = await admin
-        .from('services')
-        .select('duration')
-        .eq('id', service_id)
-        .maybeSingle()
-      if (service?.duration) duration_minutes = service.duration
-    }
-
     const { data: tenant } = await admin
       .from('tenants')
       .select('elevenlabs_agent_id')
       .eq('id', userId)
       .maybeSingle()
+
+    // Service lookup is scoped to this tenant's agent so another tenant's service
+    // duration can never leak into this tenant's availability calculation.
+    let duration_minutes = 60
+    if (service_id && tenant?.elevenlabs_agent_id) {
+      const { data: service } = await admin
+        .from('services')
+        .select('duration')
+        .eq('id', service_id)
+        .eq('elevenlabs_agent_id', tenant.elevenlabs_agent_id)
+        .maybeSingle()
+      if (service?.duration) duration_minutes = service.duration
+    }
+
     const businessHours = tenant?.elevenlabs_agent_id ? await fetchBusinessHours(admin, tenant.elevenlabs_agent_id) : []
     const hoursNote = describeDayHours(date, businessHours)
     const hoursSuffix = hoursNote ? ` ${hoursNote} Only offer times within these hours.` : ''
