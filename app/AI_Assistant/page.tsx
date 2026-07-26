@@ -52,6 +52,7 @@ export default function AIAssistantPage() {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     async function loadData() {
@@ -184,6 +185,23 @@ export default function AIAssistantPage() {
       setMessage(typeof error === "string" ? error : (error as Error).message);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const agentLink =
+    userId && agentId && process.env.NEXT_PUBLIC_APP_URL
+      ? `${process.env.NEXT_PUBLIC_APP_URL}/talk/${userId}`
+      : "";
+
+  const handleCopyLink = async () => {
+    if (!agentLink) return;
+    try {
+      await navigator.clipboard.writeText(agentLink);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (error) {
+      console.error(error);
+      setMessage("Could not copy the link. Please copy it manually.");
     }
   };
 
@@ -433,7 +451,7 @@ export default function AIAssistantPage() {
               </div>
             </div>
 
-            <label className="animate-fade-in-up block" style={{ animationDelay: "350ms" }}>
+            <div className="animate-fade-in-up" style={{ animationDelay: "350ms" }}>
               <div className="mb-1 flex items-center gap-2">
                 <SectionBadge n={5} />
                 <span className="text-sm font-medium text-ink">Agent Link</span>
@@ -441,13 +459,34 @@ export default function AIAssistantPage() {
               <p className="mb-2 text-xs text-faint">
                 The public link to talk to your AI agent directly. Auto-generated and read-only.
               </p>
-              <input
-                type="text"
-                value={userId && agentId && process.env.NEXT_PUBLIC_APP_URL ? `${process.env.NEXT_PUBLIC_APP_URL}/talk/${userId}` : ""}
-                readOnly
-                className="w-full rounded-2xl border border-line bg-surface-2 px-4 py-3 font-mono text-sm text-faint outline-none"
-              />
-            </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={agentLink}
+                  readOnly
+                  className="w-full rounded-2xl border border-line bg-surface-2 px-4 py-3 font-mono text-sm text-faint outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={handleCopyLink}
+                  disabled={!agentLink}
+                  aria-label="Copy agent link"
+                  className="inline-flex shrink-0 items-center gap-2 rounded-2xl border border-line bg-surface-2 px-4 py-3 text-sm font-medium text-ink transition-all duration-150 hover:border-accent hover:text-accent-bright active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100"
+                >
+                  {copied ? (
+                    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M20 6 9 17l-5-5" />
+                    </svg>
+                  ) : (
+                    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <rect x="9" y="9" width="13" height="13" rx="2" />
+                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                    </svg>
+                  )}
+                  {copied ? "Copied" : "Copy"}
+                </button>
+              </div>
+            </div>
 
             <div className="animate-fade-in-up flex justify-end" style={{ animationDelay: "400ms" }}>
               <button

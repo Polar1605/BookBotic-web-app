@@ -86,7 +86,7 @@ export default function Home() {
               </span>
               <div>
                 <p className="text-[11px] text-muted">Incoming call</p>
-                <p className="font-mono text-sm text-ink">(555) 019-2231</p>
+                <p className="font-mono text-sm text-ink">+65 9019 2231</p>
               </div>
               <Waveform bars={4} size="sm" className="ml-1" />
             </div>

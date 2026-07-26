@@ -47,7 +47,9 @@ function formatDuration(secs: number | null) {
 }
 
 function formatCallerName(call: Pick<CallSummary, "customer_name">) {
-  return call.customer_name ?? "Unknown";
+  // The agent only collects a name when a booking is made, so unbooked calls
+  // have none — show the same em dash as an empty phone rather than "Unknown".
+  return call.customer_name?.trim() || "—";
 }
 
 function formatCallerPhone(call: Pick<CallSummary, "customer_phone" | "caller_number">) {
