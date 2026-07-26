@@ -135,8 +135,53 @@ export async function POST(
   auth.setCredentials({ access_token: tokens[0].token })
   const calendar = google.calendar({ version: 'v3', auth })
 
-  // Cancel the old event and mark the old booking cancelled first, so a stale
-  // hold on the original slot can never block checking/booking the new one.
+  const calInfo = await calendar.calendars.get({ calendarId: 'primary' })
+  const tz = calInfo.data.timeZone ?? 'UTC'
+
+  const scheduledAtUtc = localToUtc(`${date}T${time}:00`, tz)
+  const startUtc = new Date(scheduledAtUtc)
+  const endUtc = new Date(startUtc.getTime() + duration_minutes * 60000)
+
+  // The appointment being moved still holds its original slot, so read its real times
+  // and subtract them from the busy blocks before judging whether the new slot is free.
+  // Checking BEFORE deleting is what keeps a failed reschedule non-destructive: the
+  // customer's existing booking survives instead of being cancelled with no replacement.
+  let oldInterval: Interval | null = null
+  try {
+    const { data: oldEvent } = await calendar.events.get({
+      calendarId: 'primary',
+      eventId: booking.google_event_id,
+    })
+    if (oldEvent.start?.dateTime && oldEvent.end?.dateTime) {
+      oldInterval = {
+        start: new Date(oldEvent.start.dateTime).getTime(),
+        end: new Date(oldEvent.end.dateTime).getTime(),
+      }
+    }
+  } catch {
+    // Event already gone from Calendar — there is no old hold to discount.
+  }
+
+  const { data: freebusy } = await calendar.freebusy.query({
+    requestBody: {
+      timeMin: startUtc.toISOString(),
+      timeMax: endUtc.toISOString(),
+      items: [{ id: 'primary' }],
+    },
+  })
+  const conflicts = (freebusy.calendars?.primary?.busy ?? [])
+    .flatMap((b) =>
+      subtractInterval({ start: new Date(b.start!).getTime(), end: new Date(b.end!).getTime() }, oldInterval)
+    )
+    .filter((r) => r.end > r.start && r.start < endUtc.getTime() && r.end > startUtc.getTime())
+
+  if (conflicts.length > 0) {
+    return NextResponse.json({
+      error: `That time is not available — it overlaps a different existing booking (${service.name} takes ${duration_minutes} minutes). The customer's original appointment has NOT been changed and is still confirmed. Call check_availability and then call reschedule_appointment again with a different time.`,
+    }, { status: 409 })
+  }
+
+  // The new slot is genuinely free, so it is now safe to release the original one.
   try {
     await calendar.events.delete({ calendarId: 'primary', eventId: booking.google_event_id })
   } catch (calErr: any) {
@@ -150,28 +195,6 @@ export async function POST(
     .update({ status: 'cancelled' })
     .eq('id', booking.id)
   if (cancelErr) return NextResponse.json({ error: cancelErr.message }, { status: 500 })
-
-  const calInfo = await calendar.calendars.get({ calendarId: 'primary' })
-  const tz = calInfo.data.timeZone ?? 'UTC'
-
-  const scheduledAtUtc = localToUtc(`${date}T${time}:00`, tz)
-  const startUtc = new Date(scheduledAtUtc)
-  const endUtc = new Date(startUtc.getTime() + duration_minutes * 60000)
-
-  // Verify the new slot doesn't overlap another existing event
-  const { data: freebusy } = await calendar.freebusy.query({
-    requestBody: {
-      timeMin: startUtc.toISOString(),
-      timeMax: endUtc.toISOString(),
-      items: [{ id: 'primary' }],
-    },
-  })
-  const conflicts = freebusy.calendars?.primary?.busy ?? []
-  if (conflicts.length > 0) {
-    return NextResponse.json({
-      error: `The original appointment has been cancelled, but the new requested time is not available — it overlaps an existing booking (${service.name} takes ${duration_minutes} minutes). Call check_availability and then book_appointment with a new time to finish rescheduling.`,
-    }, { status: 409 })
-  }
 
   const eventRes = await calendar.events.insert({
     calendarId: 'primary',
@@ -207,6 +230,18 @@ export async function POST(
   return NextResponse.json({
     result: `Appointment rescheduled for ${booking.customer_name} to ${date} at ${time} for ${service.name} (${duration_minutes} min). The original appointment has been cancelled.`,
   })
+}
+
+type Interval = { start: number; end: number }
+
+// Removes `cut` from `block`, returning whatever busy time is left over. Used to
+// discount the appointment being rescheduled from its own conflict check.
+function subtractInterval(block: Interval, cut: Interval | null): Interval[] {
+  if (!cut || cut.end <= block.start || cut.start >= block.end) return [block]
+  const remaining: Interval[] = []
+  if (block.start < cut.start) remaining.push({ start: block.start, end: cut.start })
+  if (cut.end < block.end) remaining.push({ start: cut.end, end: block.end })
+  return remaining
 }
 
 // Stores the Singapore wall-clock date/time as-is (no UTC conversion), so Supabase

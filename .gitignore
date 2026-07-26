@@ -28,6 +28,7 @@
 CLAUDE.md
 AGENTS.md
 .claude
+.superpowers/
 
 # debug
 npm-debug.log*
@@ -47,3 +48,4 @@ next-env.d.ts
 
 # clerk configuration (can include secrets)
 /.clerk/
+docs/superpowers/

@@ -53,11 +53,15 @@ export async function POST(req: NextRequest) {
 
   // "Booked" is ground-truthed against real booking data (via the conversation_id the agent
   // passes into book_appointment/reschedule_appointment), not parsed from transcript text.
+  // limit(1), not maybeSingle() on its own: one call can legitimately create several
+  // bookings, and maybeSingle() errors on multiple rows — which silently recorded the
+  // best calls as "not booked".
   const { data: booking } = await admin
     .from('bookings')
     .select('id')
     .eq('elevenlabs_conversation_id', conversationId)
     .eq('status', 'confirmed')
+    .limit(1)
     .maybeSingle()
 
   const metadata = data.metadata ?? {}

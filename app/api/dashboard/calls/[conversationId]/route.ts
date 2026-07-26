@@ -44,8 +44,28 @@ export async function GET(
     return new Response(JSON.stringify({ error: 'Call not found' }), { status: 404 })
   }
 
-  return new Response(JSON.stringify(call), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json' },
-  })
+  // Same fallback as the list endpoint: widget conversations have no caller_number,
+  // so surface the booking's customer name/phone instead when one exists. limit(1)
+  // because a single call can create several bookings — without it maybeSingle()
+  // errored and the transcript header fell back to "Unknown" for those calls.
+  const { data: booking } = await admin
+    .from('bookings')
+    .select('customer_name, phone_numer')
+    .eq('elevenlabs_agent_id', agentId)
+    .eq('elevenlabs_conversation_id', conversationId)
+    .eq('status', 'confirmed')
+    .limit(1)
+    .maybeSingle()
+
+  return new Response(
+    JSON.stringify({
+      ...call,
+      customer_name: booking?.customer_name ?? null,
+      customer_phone: booking?.phone_numer ? String(booking.phone_numer) : null,
+    }),
+    {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    }
+  )
 }

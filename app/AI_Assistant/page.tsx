@@ -17,6 +17,7 @@ type BusinessHourWindow = {
 };
 
 type AiAssistantData = {
+  id: string;
   business_name: string | null;
   ai_name: string | null;
   agent_prompt: string | null;
@@ -26,6 +27,10 @@ type AiAssistantData = {
 };
 
 const DAY_LABELS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+function SectionBadge({ n }: { n: number }) {
+  return <span className="text-xs font-semibold text-accent-bright">{n}.</span>;
+}
 
 function withKeys(hours: AiAssistantData["business_hours"]): BusinessHourWindow[] {
   return hours.map((h) => ({
@@ -40,7 +45,8 @@ export default function AIAssistantPage() {
   const [companyName, setCompanyName] = useState("");
   const [assistantName, setAssistantName] = useState("");
   const [promptText, setPromptText] = useState("");
-  const [agentLink, setAgentLink] = useState("");
+  const [userId, setUserId] = useState("");
+  const [agentId, setAgentId] = useState("");
   const [services, setServices] = useState<Service[]>([]);
   const [businessHours, setBusinessHours] = useState<BusinessHourWindow[]>([]);
   const [message, setMessage] = useState("");
@@ -60,7 +66,8 @@ export default function AIAssistantPage() {
         setCompanyName(data.business_name ?? "");
         setAssistantName(data.ai_name ?? "");
         setPromptText(data.agent_prompt ?? "");
-        setAgentLink(data.elevenlabs_agent_id ?? "");
+        setUserId(data.id ?? "");
+        setAgentId(data.elevenlabs_agent_id ?? "");
         setServices(data.services ?? []);
         setBusinessHours(withKeys(data.business_hours ?? []));
       } catch (error) {
@@ -167,7 +174,8 @@ export default function AIAssistantPage() {
       setCompanyName(updated.business_name ?? "");
       setAssistantName(updated.ai_name ?? "");
       setPromptText(updated.agent_prompt ?? "");
-      setAgentLink(updated.elevenlabs_agent_id ?? "");
+      setUserId(updated.id ?? "");
+      setAgentId(updated.elevenlabs_agent_id ?? "");
       setServices(updated.services ?? []);
       setBusinessHours(withKeys(updated.business_hours ?? []));
       setMessage("Settings and services saved successfully.");
@@ -180,100 +188,83 @@ export default function AIAssistantPage() {
   };
 
   return (
-    <main className="min-h-screen bg-canvas p-6 text-ink">
-      <div className="animate-scale-in mx-auto max-w-6xl rounded-3xl border border-line bg-surface p-8 shadow-2xl shadow-black/40 lg:p-10">
+    <main className="min-h-screen bg-canvas-wash p-6 text-ink">
+      <div className="animate-scale-in mx-auto max-w-3xl rounded-3xl border border-line bg-surface p-8 shadow-2xl shadow-black/40 lg:p-10">
         <h1 className="animate-fade-in-up mb-4 font-display text-3xl font-semibold">AI Assistant Setup</h1>
         <p className="animate-fade-in-up mb-8 text-muted" style={{ animationDelay: "60ms" }}>
           Review and update your company AI assistant settings. The agent link is read-only.
         </p>
 
         {loading ? (
-          <div className="grid gap-6 lg:grid-cols-2">
-            <div className="space-y-4">
-              <div className="h-16 animate-shimmer rounded-2xl" />
-              <div className="h-40 animate-shimmer rounded-3xl" />
-            </div>
-            <div className="space-y-4">
-              <div className="h-32 animate-shimmer rounded-3xl" />
-              <div className="h-40 animate-shimmer rounded-3xl" />
-            </div>
+          <div className="space-y-4">
+            <div className="h-16 animate-shimmer rounded-2xl" />
+            <div className="h-40 animate-shimmer rounded-3xl" />
+            <div className="h-32 animate-shimmer rounded-3xl" />
+            <div className="h-40 animate-shimmer rounded-3xl" />
           </div>
         ) : (
           <form className="space-y-8" onSubmit={handleSave}>
-            <div className="grid gap-8 lg:grid-cols-2 lg:items-start">
-              {/* Left column: assistant identity + prompt + agent link */}
-              <div className="space-y-6">
-                <div className="animate-fade-in-up grid gap-4 sm:grid-cols-2" style={{ animationDelay: "100ms" }}>
-                  <label className="block">
-                    <span className="mb-1 block text-sm font-medium text-ink">Company Name</span>
-                    <p className="mb-2 text-xs text-faint">The business the AI will speak on behalf of.</p>
-                    <input
-                      type="text"
-                      value={companyName}
-                      onChange={(event) => setCompanyName(event.target.value)}
-                      placeholder="Acme Corp"
-                      className="w-full rounded-2xl border border-line bg-surface-2 px-4 py-3 text-sm text-ink placeholder-faint outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20"
-                    />
-                  </label>
-
-                  <label className="block">
-                    <span className="mb-1 block text-sm font-medium text-ink">AI Name</span>
-                    <p className="mb-2 text-xs text-faint">What the assistant calls itself when talking to callers.</p>
-                    <input
-                      type="text"
-                      value={assistantName}
-                      onChange={(event) => setAssistantName(event.target.value)}
-                      placeholder="Booking Bot"
-                      className="w-full rounded-2xl border border-line bg-surface-2 px-4 py-3 text-sm text-ink placeholder-faint outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20"
-                    />
-                  </label>
-                </div>
-
-                <label className="animate-fade-in-up block" style={{ animationDelay: "150ms" }}>
-                  <span className="mb-1 block text-sm font-medium text-ink">AI Prompt</span>
-                  <p className="mb-2 text-xs text-faint">
-                    Instructions for how the assistant should behave, what tone to use, and anything it should always
-                    mention or avoid. This drives every conversation the AI has.
-                  </p>
-                  <textarea
-                    value={promptText}
-                    onChange={(event) => setPromptText(event.target.value)}
-                    placeholder="Describe the AI assistant's role and behavior for this company."
-                    rows={10}
-                    className="w-full rounded-3xl border border-line bg-surface-2 px-4 py-4 text-sm text-ink placeholder-faint outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20"
-                  />
-                </label>
-
-                <label className="animate-fade-in-up block" style={{ animationDelay: "300ms" }}>
-                  <span className="mb-1 block text-sm font-medium text-ink">Agent Link</span>
-                  <p className="mb-2 text-xs text-faint">
-                    The public link to talk to your AI agent directly. Auto-generated and read-only.
-                  </p>
-                  <input
-                    type="text"
-                    value={agentLink ? `https://elevenlabs.io/app/talk-to?agent_id=${agentLink}` : ""}
-                    readOnly
-                    className="w-full rounded-2xl border border-line bg-surface-2 px-4 py-3 font-mono text-sm text-faint outline-none"
-                  />
-                </label>
+            <div className="animate-fade-in-up" style={{ animationDelay: "100ms" }}>
+              <div className="mb-3 flex items-center gap-2">
+                <SectionBadge n={1} />
+                <span className="text-sm font-medium text-ink">Identity</span>
               </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium text-ink">Company Name</span>
+                <p className="mb-2 min-h-[32px] text-xs text-faint">The business the AI will speak on behalf of.</p>
+                <input
+                  type="text"
+                  value={companyName}
+                  onChange={(event) => setCompanyName(event.target.value)}
+                  placeholder="Acme Corp"
+                  className="w-full rounded-2xl border border-line bg-surface-2 px-4 py-3 text-sm text-ink placeholder-faint outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20"
+                />
+              </label>
 
-              {/* Right column: services + business hours */}
-              <div className="space-y-6">
+              <label className="block">
+                <span className="mb-1 block text-sm font-medium text-ink">AI Name</span>
+                <p className="mb-2 min-h-[32px] text-xs text-faint">What the assistant calls itself to callers.</p>
+                <input
+                  type="text"
+                  value={assistantName}
+                  onChange={(event) => setAssistantName(event.target.value)}
+                  placeholder="Booking Bot"
+                  className="w-full rounded-2xl border border-line bg-surface-2 px-4 py-3 text-sm text-ink placeholder-faint outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20"
+                />
+              </label>
+              </div>
+            </div>
+
+            <label className="animate-fade-in-up block" style={{ animationDelay: "150ms" }}>
+              <div className="mb-1 flex items-center gap-2">
+                <SectionBadge n={2} />
+                <span className="text-sm font-medium text-ink">AI Prompt</span>
+              </div>
+              <p className="mb-2 text-xs text-faint">
+                Instructions for how the assistant should behave, what tone to use, and anything it should always
+                mention or avoid. This drives every conversation the AI has.
+              </p>
+              <textarea
+                value={promptText}
+                onChange={(event) => setPromptText(event.target.value)}
+                placeholder="Describe the AI assistant's role and behavior for this company."
+                rows={10}
+                className="w-full rounded-3xl border border-line bg-surface-2 px-4 py-4 text-sm text-ink placeholder-faint outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20"
+              />
+            </label>
+
             {/* Services */}
-            <div className="animate-fade-in-up rounded-3xl border border-line bg-surface-2 p-6" style={{ animationDelay: "200ms" }}>
-              <div className="mb-4 flex items-start justify-between gap-4">
-                <div className="pr-4">
+            <div className="animate-fade-in-up" style={{ animationDelay: "200ms" }}>
+              <div className="mb-1 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-2">
+                  <SectionBadge n={3} />
                   <span className="text-sm font-medium text-ink">Services</span>
-                  <p className="mt-1 text-xs text-faint">
-                    Add each service you offer with its duration and price. The AI uses this list to book and
-                    quote customers, so it must have at least one service before it can take bookings.
-                  </p>
                 </div>
                 <button
                   type="button"
                   onClick={addService}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line-strong bg-surface-3 px-3 py-1.5 text-xs font-medium text-ink transition-colors duration-150 hover:border-accent active:scale-95"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-accent/40 bg-accent/10 px-3 py-1.5 text-xs font-medium text-accent-bright transition-colors duration-150 hover:border-accent hover:bg-accent/20 active:scale-95"
                 >
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
@@ -286,7 +277,11 @@ export default function AIAssistantPage() {
                   Add Service
                 </button>
               </div>
-
+              <p className="mb-2 text-xs text-faint">
+                Add each service you offer with its duration and price. The AI uses this list to book and
+                quote customers, so it must have at least one service before it can take bookings.
+              </p>
+              <div className="rounded-3xl border border-line bg-surface-2 p-6">
               {services.length === 0 ? (
                 <p className="py-4 text-center text-sm text-faint">No services added yet.</p>
               ) : (
@@ -350,17 +345,19 @@ export default function AIAssistantPage() {
                   ))}
                 </div>
               )}
+              </div>
             </div>
 
             {/* Business Hours */}
-            <div className="animate-fade-in-up rounded-3xl border border-line bg-surface-2 p-6" style={{ animationDelay: "250ms" }}>
-              <div className="mb-4">
+            <div className="animate-fade-in-up" style={{ animationDelay: "300ms" }}>
+              <div className="mb-1 flex items-center gap-2">
+                <SectionBadge n={4} />
                 <span className="text-sm font-medium text-ink">Business Hours</span>
-                <p className="mt-1 text-xs text-faint">
-                  Add one or more open/close windows per day (e.g. 8:00–13:00 and 14:00–22:00). The AI will not book or reschedule appointments outside these windows. Leave a day with no windows to mark it closed. If no hours are added at all, the AI is unrestricted.
-                </p>
               </div>
-
+              <p className="mb-2 text-justify text-xs text-faint">
+                Add one or more open windows per day (e.g. 8:00–13:00 and 14:00–22:00). The AI will not book or reschedule appointments outside these windows. Leave a day with no windows to mark it closed. If no hours are added at all, the AI is unrestricted.
+              </p>
+              <div className="rounded-3xl border border-line bg-surface-2 p-6">
               <div className="space-y-4">
                 {DAY_LABELS.map((label, day) => {
                   const windows = businessHours.filter((w) => w.day_of_week === day);
@@ -371,7 +368,7 @@ export default function AIAssistantPage() {
                         <button
                           type="button"
                           onClick={() => addBusinessHourWindow(day)}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-surface-3 px-3 py-1 text-xs font-medium text-ink transition-colors duration-150 hover:border-accent active:scale-95"
+                          className="inline-flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent/10 px-3 py-1 text-xs font-medium text-accent-bright transition-colors duration-150 hover:border-accent hover:bg-accent/20 active:scale-95"
                         >
                           <svg
                             xmlns="http://www.w3.org/2000/svg"
@@ -433,11 +430,26 @@ export default function AIAssistantPage() {
                   );
                 })}
               </div>
-            </div>
               </div>
             </div>
 
-            <div className="animate-fade-in-up flex justify-end" style={{ animationDelay: "350ms" }}>
+            <label className="animate-fade-in-up block" style={{ animationDelay: "350ms" }}>
+              <div className="mb-1 flex items-center gap-2">
+                <SectionBadge n={5} />
+                <span className="text-sm font-medium text-ink">Agent Link</span>
+              </div>
+              <p className="mb-2 text-xs text-faint">
+                The public link to talk to your AI agent directly. Auto-generated and read-only.
+              </p>
+              <input
+                type="text"
+                value={userId && agentId && process.env.NEXT_PUBLIC_APP_URL ? `${process.env.NEXT_PUBLIC_APP_URL}/talk/${userId}` : ""}
+                readOnly
+                className="w-full rounded-2xl border border-line bg-surface-2 px-4 py-3 font-mono text-sm text-faint outline-none"
+              />
+            </label>
+
+            <div className="animate-fade-in-up flex justify-end" style={{ animationDelay: "400ms" }}>
               <button
                 type="submit"
                 disabled={saving}

@@ -36,11 +36,13 @@ export async function POST(
     return NextResponse.json({ error: 'Agent not found for this user' }, { status: 404 })
   }
 
-  // Fetch service to get duration
+  // Fetch service to get duration. Scoped to this tenant's agent so one tenant can
+  // never book against another tenant's service (name/duration).
   const { data: service, error: serviceErr } = await admin
     .from('services')
     .select('id, name, duration')
     .eq('id', service_id)
+    .eq('elevenlabs_agent_id', tenant.elevenlabs_agent_id)
     .maybeSingle()
   if (serviceErr) return NextResponse.json({ error: serviceErr.message }, { status: 500 })
   if (!service) {
