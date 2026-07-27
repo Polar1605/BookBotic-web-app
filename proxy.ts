@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 
 const isPublicRoute = createRouteMatcher([
   '/',
+  '/How_It_Works',
   '/sign-in(.*)',
   '/sign-up(.*)',
   '/api/webhooks/(.*)',

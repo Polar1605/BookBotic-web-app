@@ -28,6 +28,14 @@ export default function SiteHeader() {
         </div>
         <div className="flex items-center gap-3">
           <Show when="signed-out">
+            {/* Hidden on the narrowest screens — three items plus the wordmark collide.
+                The landing page carries its own link through to the same page. */}
+            <Link
+              href="/How_It_Works"
+              className="hidden rounded-full px-4 py-2 text-sm font-medium text-muted transition-colors duration-150 hover:text-ink sm:block"
+            >
+              How it works
+            </Link>
             <SignInButton forceRedirectUrl="/Dashboard">
               <button className="rounded-full px-4 py-2 text-sm font-medium text-muted transition-colors duration-150 hover:text-ink cursor-pointer">
                 Sign In

@@ -116,6 +116,15 @@ export default function Home() {
               </Reveal>
             ))}
           </div>
+          <Reveal delay={360}>
+            <Link
+              href="/How_It_Works"
+              className="mt-10 inline-flex items-center gap-1.5 text-sm font-medium text-accent-bright transition-colors duration-150 hover:text-ink"
+            >
+              See the whole call pipeline
+              <span aria-hidden>→</span>
+            </Link>
+          </Reveal>
         </div>
       </section>
 

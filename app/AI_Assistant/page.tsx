@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 
 type Service = {
   id?: string;
@@ -208,7 +209,16 @@ export default function AIAssistantPage() {
   return (
     <main className="min-h-screen bg-canvas-wash p-6 text-ink">
       <div className="animate-scale-in mx-auto max-w-3xl rounded-3xl border border-line bg-surface p-8 shadow-2xl shadow-black/40 lg:p-10">
-        <h1 className="animate-fade-in-up mb-4 font-display text-3xl font-semibold">AI Assistant Setup</h1>
+        <div className="mb-4 flex items-center justify-between gap-4">
+          <h1 className="animate-fade-in-up font-display text-3xl font-semibold">AI Assistant Setup</h1>
+          <Link
+            href="/How_It_Works#what-you-set-up"
+            className="animate-fade-in-up inline-flex shrink-0 items-center justify-center rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white shadow-[0_8px_30px_-8px_rgba(47,111,237,0.55)] transition-all duration-150 hover:bg-accent-bright active:scale-95"
+            style={{ animationDelay: "60ms" }}
+          >
+            What goes here?
+          </Link>
+        </div>
         <p className="animate-fade-in-up mb-8 text-muted" style={{ animationDelay: "60ms" }}>
           Review and update your company AI assistant settings. The agent link is read-only.
         </p>
@@ -373,7 +383,7 @@ export default function AIAssistantPage() {
                 <span className="text-sm font-medium text-ink">Business Hours</span>
               </div>
               <p className="mb-2 text-justify text-xs text-faint">
-                Add one or more open windows per day (e.g. 8:00–13:00 and 14:00–22:00). The AI will not book or reschedule appointments outside these windows. Leave a day with no windows to mark it closed. If no hours are added at all, the AI is unrestricted.
+                Add one or more open windows per day (e.g. 8:00–13:00 and 14:00–22:00). The AI will not book or reschedule appointments outside these windows. Leave a day with no windows to mark it closed. 
               </p>
               <div className="rounded-3xl border border-line bg-surface-2 p-6">
               <div className="space-y-4">
