@@ -3,7 +3,7 @@ import { clerkClient } from '@clerk/nextjs/server'
 import { google } from 'googleapis'
 import { createAdminSupabaseClient } from '@/Backend/supabase-admin'
 import { verifyWebhookSecret } from '@/Backend/verify-webhook-secret'
-import { fetchBusinessHours, describeDayHours } from '@/Backend/business-hours'
+import { fetchBusinessHours, describeDayHours, isClosedOn } from '@/Backend/business-hours'
 
 export async function POST(
   req: NextRequest,
@@ -38,8 +38,22 @@ export async function POST(
     }
 
     const businessHours = tenant?.elevenlabs_agent_id ? await fetchBusinessHours(admin, tenant.elevenlabs_agent_id) : []
-    const hoursNote = describeDayHours(date, businessHours)
-    const hoursSuffix = hoursNote ? ` ${hoursNote} Only offer times within these hours.` : ''
+
+    // No windows at all means the business never takes appointments, and no windows on this
+    // weekday means it is closed that day — either way there is nothing to offer, so answer
+    // without spending a Google Calendar round-trip.
+    if (businessHours.length === 0) {
+      return NextResponse.json({
+        result: 'This business has no opening hours set up, so no appointments can be booked. Apologise and ask the caller to contact the business directly.',
+      })
+    }
+    if (isClosedOn(date, businessHours)) {
+      return NextResponse.json({
+        result: `${describeDayHours(date, businessHours)} Do not offer any times on that date — suggest a different day.`,
+      })
+    }
+
+    const hoursSuffix = ` ${describeDayHours(date, businessHours)} Only offer times within these hours.`
 
     const clerk = await clerkClient()
     const { data: tokens } = await clerk.users.getUserOauthAccessToken(userId, 'google')

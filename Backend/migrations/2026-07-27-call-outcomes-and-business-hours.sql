@@ -11,6 +11,11 @@
 -- 2. Zero rows in business_hours meant both "never configured" (treat as unrestricted)
 --    and "deliberately closed every day". The code could not tell them apart, so
 --    deselecting every day silently produced a 24/7 agent.
+--
+--    SUPERSEDED: the app now reads zero rows as "closed, book nothing" in every case,
+--    so the distinction below is no longer needed. The tenants.business_hours_configured
+--    column is kept only so this migration stays safe to re-run against a database that
+--    already has it; nothing in the app reads it.
 
 -- What each call actually did: 'booked' | 'booking_cancelled' | 'cancelled' | 'rescheduled'.
 -- NULL means the row predates this column; the dashboard falls back to `booked` for those.

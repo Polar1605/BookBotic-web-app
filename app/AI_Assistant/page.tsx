@@ -400,7 +400,7 @@ export default function AIAssistantPage() {
                 <span className="text-sm font-medium text-ink">Business Hours</span>
               </div>
               <p className="mb-2 text-justify text-xs text-faint">
-                Add one or more open windows per day (e.g. 8:00–13:00 and 14:00–22:00). The AI will not book or reschedule appointments outside these windows. Leave a day with no windows to mark it closed. 
+                Add one or more open windows per day (e.g. 8:00–13:00 and 14:00–22:00). The AI will not book or reschedule appointments outside these windows. Leave a day with no windows to mark it closed — and if no day has any windows, the AI will not book anything at all.
               </p>
               <div className="rounded-3xl border border-line bg-surface-2 p-6">
               <div className="space-y-4">

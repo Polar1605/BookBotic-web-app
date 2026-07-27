@@ -23,17 +23,23 @@ export async function fetchBusinessHours(admin: SupabaseClient, agentId: string)
   return data ?? []
 }
 
+export function isClosedOn(date: string, hours: { day_of_week: number }[]) {
+  const dayOfWeek = weekdayOf(date)
+  return !hours.some((h) => h.day_of_week === dayOfWeek)
+}
+
+// A day with no configured windows is closed — including the case where the agent has no
+// windows at all, which means the business never takes appointments rather than 24/7.
 export function describeDayHours(date: string, hours: { day_of_week: number; open_time: string; close_time: string }[]) {
   const dayOfWeek = weekdayOf(date)
   const windows = hours.filter((h) => h.day_of_week === dayOfWeek)
-  if (hours.length === 0) return null // no hours configured for this agent — unrestricted
   if (windows.length === 0) return `The business is closed on ${DAY_NAMES[dayOfWeek]}.`
   const ranges = windows.map((h) => `${h.open_time.slice(0, 5)}-${h.close_time.slice(0, 5)}`).join(', ')
   return `Business hours on ${DAY_NAMES[dayOfWeek]}: ${ranges}.`
 }
 
-// Hard gate used by book/reschedule routes. Returns ok:true if no hours are configured
-// for the agent at all (unrestricted, so existing tenants aren't broken by this feature).
+// Hard gate used by book/reschedule routes. Hours are opt-in: an appointment is only
+// allowed inside a configured window, so an agent with no windows books nothing.
 export async function checkWithinBusinessHours(
   admin: SupabaseClient,
   agentId: string,
@@ -42,7 +48,12 @@ export async function checkWithinBusinessHours(
   durationMinutes: number
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   const hours = await fetchBusinessHours(admin, agentId)
-  if (hours.length === 0) return { ok: true }
+  if (hours.length === 0) {
+    return {
+      ok: false,
+      message: 'This business has no opening hours set up, so no appointments can be booked. Apologise and ask the caller to contact the business directly.',
+    }
+  }
 
   const dayOfWeek = weekdayOf(date)
   const dayHours = hours.filter((h) => h.day_of_week === dayOfWeek)
