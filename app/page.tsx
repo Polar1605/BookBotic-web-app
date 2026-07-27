@@ -52,7 +52,7 @@ export default function Home() {
 
             <div className="animate-fade-in-up mt-9 flex items-center gap-5" style={{ animationDelay: "160ms" }}>
               <Show when="signed-out">
-                <SignUpButton forceRedirectUrl="/Dashboard">
+                <SignUpButton forceRedirectUrl="/AI_Assistant">
                   <button className="cursor-pointer rounded-full bg-accent px-6 py-3.5 text-sm font-semibold text-white shadow-[0_8px_30px_-8px_rgba(47,111,237,0.65)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-accent-bright hover:shadow-[0_12px_36px_-8px_rgba(47,111,237,0.8)] active:scale-95 active:translate-y-0">
                     Get started free
                   </button>
@@ -142,7 +142,7 @@ export default function Home() {
           </Reveal>
           <div className="mt-8 flex justify-center">
             <Show when="signed-out">
-              <SignUpButton forceRedirectUrl="/Dashboard">
+              <SignUpButton forceRedirectUrl="/AI_Assistant">
                 <button className="cursor-pointer rounded-full bg-accent px-6 py-3.5 text-sm font-semibold text-white shadow-[0_8px_30px_-8px_rgba(47,111,237,0.65)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-accent-bright hover:shadow-[0_12px_36px_-8px_rgba(47,111,237,0.8)] active:scale-95 active:translate-y-0">
                   Get started free
                 </button>

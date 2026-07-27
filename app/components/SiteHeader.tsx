@@ -33,7 +33,7 @@ export default function SiteHeader() {
                 Sign In
               </button>
             </SignInButton>
-            <SignUpButton forceRedirectUrl="/Dashboard">
+            <SignUpButton forceRedirectUrl="/AI_Assistant">
               <button className="rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_0_1px_rgba(91,157,255,0.25)] transition-all duration-150 hover:bg-accent-bright active:scale-95 cursor-pointer">
                 Sign Up
               </button>
