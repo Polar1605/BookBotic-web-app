@@ -29,6 +29,13 @@ type AiAssistantData = {
 
 const DAY_LABELS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
+// Offered as a starting point to tenants who have never saved any hours, so the section
+// opens with a worked example rather than seven closed days. Nothing is stored until the
+// form is saved — day_of_week 1 is Monday, per DAY_LABELS above.
+const DEFAULT_BUSINESS_HOURS: AiAssistantData["business_hours"] = [
+  { day_of_week: 1, open_time: "09:00", close_time: "17:00" },
+];
+
 function SectionBadge({ n }: { n: number }) {
   return <span className="text-xs font-semibold text-accent-bright">{n}.</span>;
 }
@@ -71,7 +78,10 @@ export default function AIAssistantPage() {
         setUserId(data.id ?? "");
         setAgentId(data.elevenlabs_agent_id ?? "");
         setServices(data.services ?? []);
-        setBusinessHours(withKeys(data.business_hours ?? []));
+        // Only seeded on first load, and only when nothing has ever been saved — a tenant
+        // who has hours on file always sees exactly what they configured.
+        const savedHours = data.business_hours ?? [];
+        setBusinessHours(withKeys(savedHours.length > 0 ? savedHours : DEFAULT_BUSINESS_HOURS));
       } catch (error) {
         console.error(error);
         setMessage(typeof error === "string" ? error : (error as Error).message);
@@ -124,6 +134,13 @@ export default function AIAssistantPage() {
 
     if (!companyName.trim() || !assistantName.trim() || !promptText.trim()) {
       setMessage("Please complete all fields before confirming and saving.");
+      return;
+    }
+
+    // book_appointment rejects any call without a service_id, so an assistant saved with
+    // an empty service list can answer the phone but can never take a booking.
+    if (services.length === 0) {
+      setMessage("Add at least one service before saving. Your assistant cannot book anything until it knows what you offer.");
       return;
     }
 
