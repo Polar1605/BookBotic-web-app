@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { ElevenLabsClient } from '@elevenlabs/elevenlabs-js'
 import { createAdminSupabaseClient } from '@/Backend/supabase-admin'
+import type { CallOutcome } from '@/Backend/call-outcome'
 
 // The subset of ElevenLabs' post_call_transcription payload this route reads. Every
 // field is optional because the payload is validated by signature, not by schema —
@@ -82,6 +83,16 @@ export async function POST(req: NextRequest) {
     .limit(1)
     .maybeSingle()
 
+  // An outcome recorded mid-call by the agent's own tool is ground truth and outranks the
+  // booking lookup above. Without this, a reschedule would read as "booked" here — the new
+  // booking it creates carries this same conversation_id and is confirmed.
+  const { data: existingCall } = await admin
+    .from('calls')
+    .select('outcome')
+    .eq('conversation_id', conversationId)
+    .maybeSingle()
+  const recordedOutcome = (existingCall?.outcome ?? null) as CallOutcome | null
+
   const metadata: PostCallMetadata = data.metadata ?? {}
   const analysis: PostCallAnalysis = data.analysis ?? {}
 
@@ -93,7 +104,7 @@ export async function POST(req: NextRequest) {
         elevenlabs_agent_id: agentId,
         caller_number: metadata.phone_call?.external_number ?? null,
         call_duration_secs: metadata.call_duration_secs ?? null,
-        booked: !!booking,
+        booked: recordedOutcome ? recordedOutcome === 'booked' : !!booking,
         call_successful: analysis.call_successful ?? null,
         transcript: data.transcript ?? null,
         started_at: metadata.start_time_unix_secs

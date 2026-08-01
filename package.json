@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint app Backend proxy.ts next.config.ts postcss.config.mjs eslint.config.mjs"
+    "lint": "eslint app Backend proxy.ts next.config.ts postcss.config.mjs eslint.config.mjs",
+    "test": "node --test \"Backend/**/*.test.ts\""
   },
   "dependencies": {
     "@clerk/nextjs": "^7.3.7",

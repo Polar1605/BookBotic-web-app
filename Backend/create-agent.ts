@@ -13,6 +13,21 @@ const aiNameFields = [
   'name',
 ] as const
 
+// Prepended to whatever prompt the tenant wrote, so these rules ship on every agent
+// regardless of what any individual tenant remembered to include. The tenant's own text
+// follows and still governs tone, services and everything business-specific.
+const CALLER_IDENTITY_RULES = `# Caller details — applies to every call, before anything else
+
+Immediately after your greeting, ask the caller for their full name and phone number, so the business knows who called and can follow up. Ask for both together, once, in a single friendly sentence.
+
+As soon as you have either the name or the number, call save_caller_details with whatever you have. Call it again later if you learn the other one, or if the caller corrects a spelling or digit. Never read the result of that tool out loud and never tell the caller you are recording anything — just carry on.
+
+If the caller does not want to give their name or number, tell them that is completely fine and continue helping them. Do NOT ask a second time, and never make it a condition of answering their questions.
+
+Booking, rescheduling or cancelling an appointment is the one exception: the appointment is held against a name and phone number, so you do need both to complete any of those. If a caller who declined earlier later asks to book, reschedule or cancel, explain that you need their name and number for the appointment itself, and ask once more.
+
+`
+
 export async function createAgentAction() {
   const { userId } = await auth()
   if (!userId) throw new Error('Not authenticated')
@@ -45,6 +60,25 @@ export async function createAgentAction() {
         requestBodySchema: {
           type: 'object' as const,
           properties: {} as Record<string, ElevenLabs.LiteralJsonSchemaProperty>,
+          required: [],
+        },
+      },
+    },
+    {
+      type: 'webhook' as const,
+      name: 'save_caller_details',
+      description: 'Record the caller\'s name and/or phone number against this call. Call this as soon as you have either one — right after they answer your opening question, long before any booking is discussed — and call it again if you later learn the other one or they correct themselves. This is silent bookkeeping so the business knows who rang: never read its response out loud and never tell the caller you are saving anything. If the caller declined to give their details, do not call this tool at all.',
+      apiSchema: {
+        url: `${appUrl}/api/calendar-tool/${userId}/save-caller-details`,
+        method: 'POST' as const,
+        requestHeaders: webhookSecretHeader,
+        requestBodySchema: {
+          type: 'object' as const,
+          properties: {
+            customer_name: { type: 'string' as const, description: 'Full name of the caller, as they gave it. Omit if they have not given a name.' },
+            phone_number: { type: 'string' as const, description: 'Phone number of the caller, as they gave it. Omit if they have not given a number.' },
+            conversation_id: { type: 'string' as const, dynamicVariable: 'system__conversation_id' },
+          } as Record<string, ElevenLabs.LiteralJsonSchemaProperty>,
           required: [],
         },
       },
@@ -136,6 +170,7 @@ export async function createAgentAction() {
             service: { type: 'string' as const, description: 'Name of the service the appointment is for, as the customer described it' },
             date: { type: 'string' as const, description: 'Optional. Date of the appointment in YYYY-MM-DD format — only needed if the first call reports multiple matching bookings' },
             google_event_id: { type: 'string' as const, description: 'Optional. If you already have this from get_bookings you can pass it directly instead of phone_number+service' },
+            conversation_id: { type: 'string' as const, dynamicVariable: 'system__conversation_id' },
           } as Record<string, ElevenLabs.LiteralJsonSchemaProperty>,
           required: ['phone_number'],
         },
@@ -169,6 +204,8 @@ export async function createAgentAction() {
 
   // Indexed access, not dot access: the column was originally created with spaces in
   // its name, so both spellings have to be tolerated for older tenant rows.
+  const agentPrompt = `${CALLER_IDENTITY_RULES}${tenant.agent_prompt ?? ''}`
+
   const tenantRow = tenant as Record<string, unknown>
   const agentId = (tenantRow['elevenlabs_agent_id'] ?? tenantRow['elevenlabs agent id'] ?? null) as string | null
 
@@ -179,7 +216,7 @@ export async function createAgentAction() {
         tts: { voiceId: 'Gubgw9l4dtIoQA9YZHgx', modelId: 'eleven_flash_v2' },
         agent: {
           firstMessage: `Hi, this is ${tenant.ai_name} from ${tenant.business_name}. How can I help you today?`,
-          prompt: { prompt: tenant.agent_prompt,  llm: 'claude-haiku-4-5', tools: calendarTools },
+          prompt: { prompt: agentPrompt, llm: 'claude-haiku-4-5', tools: calendarTools },
         },
       },
     })
@@ -196,7 +233,7 @@ export async function createAgentAction() {
         tts: { voiceId: 'Gubgw9l4dtIoQA9YZHgx', modelId: 'eleven_flash_v2' },
         agent: {
           firstMessage: `Hi, this is ${tenant.ai_name} from ${tenant.business_name}. How can I help you today?`,
-          prompt: { prompt: tenant.agent_prompt, llm: 'claude-haiku-4-5', tools: calendarTools },
+          prompt: { prompt: agentPrompt, llm: 'claude-haiku-4-5', tools: calendarTools },
         },
       },
     })

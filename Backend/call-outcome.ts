@@ -21,6 +21,59 @@ export const NON_OPPORTUNITY_OUTCOMES: CallOutcome[] = ['cancelled', 'reschedule
 // no outcome that the old webhook flagged. PostgREST `.or()` syntax.
 export const BOOKED_CALL_FILTER = 'outcome.eq.booked,and(outcome.is.null,booked.is.true)'
 
+export type CallerIdentity = { name?: string | null; phone?: string | number | null }
+
+// Only the fields we actually have are written. A missing name or phone is left out of the
+// payload entirely rather than sent as null, because these writes upsert onto the same row
+// repeatedly during a call — sending null would blank out an identity captured earlier.
+// That is what left cancelled and rescheduled calls anonymous on the dashboard: the
+// cancellation wrote last and wrote nothing.
+function identityFields(customer: CallerIdentity): Record<string, string> {
+  const fields: Record<string, string> = {}
+
+  const name = typeof customer.name === 'string' ? customer.name.trim() : ''
+  if (name) fields.customer_name = name
+
+  const phone = customer.phone == null ? '' : String(customer.phone).trim()
+  if (phone) fields.customer_phone = phone
+
+  return fields
+}
+
+// Attaches the caller's name/phone to the call as soon as the agent has them, without
+// waiting for a booking. Callers who never book — or who ring to cancel — are the whole
+// point: they used to show as "—" in the dashboard's Caller and Phone columns.
+//
+// Returns whether anything was written so the route can tell the agent what happened.
+export async function recordCallerIdentity(
+  admin: SupabaseClient,
+  agentId: string,
+  conversationId: string | null | undefined,
+  customer: CallerIdentity
+): Promise<boolean> {
+  if (!conversationId) return false
+
+  const fields = identityFields(customer)
+  if (Object.keys(fields).length === 0) return false
+
+  // `booked` is NOT NULL but defaults to false, so a row created here before the agent
+  // books anything is valid; a later book_appointment upsert flips it.
+  const { error } = await admin.from('calls').upsert(
+    {
+      conversation_id: conversationId,
+      elevenlabs_agent_id: agentId,
+      ...fields,
+    },
+    { onConflict: 'conversation_id' }
+  )
+
+  if (error) {
+    console.error('Failed to record caller identity:', error)
+    return false
+  }
+  return true
+}
+
 // Stamps the outcome onto the call. This runs mid-call, before ElevenLabs' post-call
 // webhook has created the row, so it upserts. The webhook later upserts the same
 // conversation_id and writes only its own columns, leaving `outcome` intact.
@@ -34,7 +87,7 @@ export async function recordCallOutcome(
   agentId: string,
   conversationId: string | null | undefined,
   outcome: CallOutcome,
-  customer: { name?: string | null; phone?: string | number | null } = {}
+  customer: CallerIdentity = {}
 ): Promise<void> {
   // Widget calls and older agent configs do not pass a conversation_id; there is simply
   // nothing to attach the outcome to.
@@ -46,8 +99,7 @@ export async function recordCallOutcome(
       elevenlabs_agent_id: agentId,
       outcome,
       booked: outcome === 'booked',
-      customer_name: customer.name ?? null,
-      customer_phone: customer.phone == null ? null : String(customer.phone),
+      ...identityFields(customer),
     },
     { onConflict: 'conversation_id' }
   )

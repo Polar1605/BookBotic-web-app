@@ -1,6 +1,7 @@
 import { auth } from '@clerk/nextjs/server'
 import { createServerSupabaseClient } from '@/Backend/supabase-server'
 import { createAdminSupabaseClient } from '@/Backend/supabase-admin'
+import { BOOKED_CALL_FILTER, NON_OPPORTUNITY_OUTCOMES } from '@/Backend/call-outcome'
 
 const DEFAULT_LIMIT = 20
 const MAX_LIMIT = 100
@@ -46,10 +47,15 @@ export async function GET(req: Request) {
 
   const admin = createAdminSupabaseClient()
 
-  const [{ data: calls, error: callsErr, count: total }, { count: bookedCount }, { data: durations }] = await Promise.all([
+  const [
+    { data: calls, error: callsErr, count: total },
+    { count: bookedCount },
+    { count: nonOpportunityCount },
+    { data: durations },
+  ] = await Promise.all([
     admin
       .from('calls')
-      .select('conversation_id, caller_number, call_duration_secs, booked, call_successful, started_at, created_at', { count: 'exact' })
+      .select('conversation_id, caller_number, call_duration_secs, booked, outcome, customer_name, customer_phone, call_successful, started_at, created_at', { count: 'exact' })
       .eq('elevenlabs_agent_id', agentId)
       .gte('created_at', rangeStart)
       .lt('created_at', rangeEnd)
@@ -59,7 +65,16 @@ export async function GET(req: Request) {
       .from('calls')
       .select('*', { count: 'exact', head: true })
       .eq('elevenlabs_agent_id', agentId)
-      .eq('booked', true)
+      .or(BOOKED_CALL_FILTER)
+      .gte('created_at', rangeStart)
+      .lt('created_at', rangeEnd),
+    // Cancellations and reschedules were never a chance to win a booking, so they come out
+    // of the conversion-rate denominator rather than counting as a failure to convert.
+    admin
+      .from('calls')
+      .select('*', { count: 'exact', head: true })
+      .eq('elevenlabs_agent_id', agentId)
+      .in('outcome', NON_OPPORTUNITY_OUTCOMES)
       .gte('created_at', rangeStart)
       .lt('created_at', rangeEnd),
     admin
@@ -77,14 +92,16 @@ export async function GET(req: Request) {
 
   const totalCalls = total ?? 0
   const booked = bookedCount ?? 0
+  const opportunities = Math.max(0, totalCalls - (nonOpportunityCount ?? 0))
   const durationValues = (durations ?? []).map((d) => d.call_duration_secs as number)
   const avgDuration = durationValues.length
     ? Math.round(durationValues.reduce((sum, d) => sum + d, 0) / durationValues.length)
     : 0
 
-  // Calls made through the text/voice widget never carry a phone_call.external_number,
-  // so caller_number is null — fall back to the customer's name/phone from the booking
-  // that this conversation created, when there is one.
+  // Calls made through the text/voice widget never carry a phone_call.external_number, so
+  // caller_number is null. Newer rows store the caller on the call itself; this join only
+  // covers legacy rows written before that, and is scoped to confirmed bookings because a
+  // cancelled booking's row is not a reliable source of identity.
   const conversationIds = (calls ?? []).map((c) => c.conversation_id).filter(Boolean)
   const bookingsByConversation = new Map<string, { customer_name: string | null; phone_numer: number | null }>()
   if (conversationIds.length > 0) {
@@ -105,8 +122,8 @@ export async function GET(req: Request) {
     const booking = bookingsByConversation.get(call.conversation_id)
     return {
       ...call,
-      customer_name: booking?.customer_name ?? null,
-      customer_phone: booking?.phone_numer ? String(booking.phone_numer) : null,
+      customer_name: call.customer_name ?? booking?.customer_name ?? null,
+      customer_phone: call.customer_phone ?? (booking?.phone_numer ? String(booking.phone_numer) : null),
     }
   })
 
@@ -121,7 +138,7 @@ export async function GET(req: Request) {
       stats: {
         total_calls: totalCalls,
         booked_calls: booked,
-        conversion_rate: totalCalls ? Math.round((booked / totalCalls) * 1000) / 10 : 0,
+        conversion_rate: opportunities ? Math.round((booked / opportunities) * 1000) / 10 : 0,
         avg_duration_secs: avgDuration,
       },
     }),

@@ -3,6 +3,7 @@ import { clerkClient } from '@clerk/nextjs/server'
 import { google } from 'googleapis'
 import { createAdminSupabaseClient } from '@/Backend/supabase-admin'
 import { verifyWebhookSecret } from '@/Backend/verify-webhook-secret'
+import { recordCallOutcome, markBookingCallCancelled } from '@/Backend/call-outcome'
 
 // googleapis rejects with an error carrying an HTTP code rather than a typed class,
 // so this is the shape we actually read off it. Optional throughout because a
@@ -17,7 +18,7 @@ export async function POST(
   if (unauthorized) return unauthorized
 
   const { userId } = await params
-  const { google_event_id, phone_number, service, date } = await req.json()
+  const { google_event_id, phone_number, service, date, conversation_id } = await req.json()
 
   if (!phone_number) {
     return NextResponse.json({ error: 'phone_number is required.' }, { status: 400 })
@@ -45,12 +46,12 @@ export async function POST(
 
   // Find the booking record: either directly by google_event_id, or deterministically
   // by phone number + service name (scoped to this agent), disambiguating ties with date.
-  let booking: { id: string; customer_name: string; scheduled_at: string; status: string; phone_numer: number; google_event_id: string } | null = null
+  let booking: { id: string; customer_name: string; scheduled_at: string; status: string; phone_numer: number; google_event_id: string; elevenlabs_conversation_id: string | null } | null = null
 
   if (google_event_id) {
     const { data, error: fetchErr } = await admin
       .from('bookings')
-      .select('id, customer_name, scheduled_at, status, phone_numer, google_event_id')
+      .select('id, customer_name, scheduled_at, status, phone_numer, google_event_id, elevenlabs_conversation_id')
       .eq('google_event_id', google_event_id)
       .eq('elevenlabs_agent_id', tenant.elevenlabs_agent_id)
       .maybeSingle()
@@ -59,7 +60,7 @@ export async function POST(
   } else {
     const { data: matches, error: matchErr } = await admin
       .from('bookings')
-      .select('id, customer_name, scheduled_at, status, phone_numer, google_event_id')
+      .select('id, customer_name, scheduled_at, status, phone_numer, google_event_id, elevenlabs_conversation_id')
       .eq('elevenlabs_agent_id', tenant.elevenlabs_agent_id)
       .eq('phone_numer', phoneDigits)
       .eq('status', 'confirmed')
@@ -120,6 +121,16 @@ export async function POST(
     .eq('id', booking.id)
 
   if (updateErr) return NextResponse.json({ error: updateErr.message }, { status: 500 })
+
+  // Two separate calls are affected. First the one that originally made this booking: it no
+  // longer counts as a booking. Then this call, which is a cancellation rather than a missed
+  // booking opportunity. When both are the same conversation (booked and cancelled in one
+  // call), the second write wins and the call reads as a cancellation.
+  await markBookingCallCancelled(admin, tenant.elevenlabs_agent_id, booking.elevenlabs_conversation_id)
+  await recordCallOutcome(admin, tenant.elevenlabs_agent_id, conversation_id, 'cancelled', {
+    name: booking.customer_name,
+    phone: booking.phone_numer,
+  })
 
   return NextResponse.json({
     result: `Appointment for ${booking.customer_name} on ${booking.scheduled_at} has been cancelled.`,

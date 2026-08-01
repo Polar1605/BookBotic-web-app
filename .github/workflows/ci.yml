@@ -28,7 +28,12 @@ jobs:
       - name: Typecheck
         run: npx tsc --noEmit
 
+      # Node's built-in runner, on Node 24's native TypeScript support — no test
+      # framework to install. Covers the pure logic (business hours, call outcomes)
+      # against a stubbed Supabase client, so it needs no credentials.
+      - name: Test
+        run: npm test
+
       # No build step on purpose: Vercel already builds every push, and a build
       # here would need all of .env (Clerk, Supabase, ElevenLabs) as repo secrets
-      # for no extra signal. No test step yet — add `npm test` here when there is
-      # a test suite to run.
+      # for no extra signal.

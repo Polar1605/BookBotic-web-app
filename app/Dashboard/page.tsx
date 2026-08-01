@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Waveform from "../components/Waveform";
 
+type CallOutcome = "booked" | "booking_cancelled" | "cancelled" | "rescheduled";
+
 type CallSummary = {
   conversation_id: string;
   caller_number: string | null;
@@ -10,6 +12,8 @@ type CallSummary = {
   customer_phone: string | null;
   call_duration_secs: number | null;
   booked: boolean;
+  // Null on rows written before outcomes were recorded — those fall back to `booked`.
+  outcome: CallOutcome | null;
   call_successful: string | null;
   started_at: string | null;
   created_at: string;
@@ -47,13 +51,42 @@ function formatDuration(secs: number | null) {
 }
 
 function formatCallerName(call: Pick<CallSummary, "customer_name">) {
-  // The agent only collects a name when a booking is made, so unbooked calls
-  // have none — show the same em dash as an empty phone rather than "Unknown".
+  // The agent now asks for a name and number up front and records them via
+  // save_caller_details, so most calls carry one whether or not they booked. An em dash
+  // means the caller genuinely declined — which is allowed — not that we failed to ask.
   return call.customer_name?.trim() || "—";
 }
 
 function formatCallerPhone(call: Pick<CallSummary, "customer_phone" | "caller_number">) {
   return call.customer_phone ?? call.caller_number ?? "—";
+}
+
+// What the call did, not merely whether it booked. A reschedule or a cancellation used to
+// land in the "Not booked" bucket, which read as a wasted call when it was nothing of the
+// sort. Rows with no outcome predate the column and fall back to the `booked` boolean.
+const OUTCOME_BADGES: Record<CallOutcome, { label: string; className: string }> = {
+  booked: { label: "Booked", className: "bg-ok/10 text-ok" },
+  rescheduled: { label: "Rescheduled", className: "bg-accent-bright/10 text-accent-bright" },
+  cancelled: { label: "Cancelled", className: "bg-danger/10 text-danger" },
+  booking_cancelled: { label: "Booking cancelled", className: "bg-danger/10 text-danger" },
+};
+
+function OutcomeBadge({ call }: { call: Pick<CallSummary, "outcome" | "booked"> }) {
+  const badge = call.outcome
+    ? OUTCOME_BADGES[call.outcome]
+    : call.booked
+      ? OUTCOME_BADGES.booked
+      : null;
+
+  return (
+    <span
+      className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ${
+        badge?.className ?? "bg-surface-2 text-faint"
+      }`}
+    >
+      {badge?.label ?? "Not booked"}
+    </span>
+  );
 }
 
 function formatDateTime(iso: string | null) {
@@ -336,15 +369,7 @@ export default function DashboardPage() {
                       <td className="py-3 pr-4 font-mono text-xs text-muted">{formatCallerPhone(call)}</td>
                       <td className="py-3 pr-4 font-mono text-xs text-muted">{formatDuration(call.call_duration_secs)}</td>
                       <td className="py-3">
-                        {call.booked ? (
-                          <span className="inline-flex items-center rounded-full bg-ok/10 px-2.5 py-1 text-xs font-medium text-ok">
-                            Booked
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center rounded-full bg-surface-2 px-2.5 py-1 text-xs font-medium text-faint">
-                            Not booked
-                          </span>
-                        )}
+                        <OutcomeBadge call={call} />
                       </td>
                     </tr>
                   ))}

@@ -4,6 +4,7 @@ import { google } from 'googleapis'
 import { createAdminSupabaseClient } from '@/Backend/supabase-admin'
 import { verifyWebhookSecret } from '@/Backend/verify-webhook-secret'
 import { checkWithinBusinessHours } from '@/Backend/business-hours'
+import { recordCallOutcome } from '@/Backend/call-outcome'
 
 export async function POST(
   req: NextRequest,
@@ -227,6 +228,13 @@ export async function POST(
       result: `Appointment rescheduled for ${booking.customer_name} to ${date} at ${time} for ${service.name} (${duration_minutes} min). Note: booking record could not be saved: ${bookingErr.message}`,
     })
   }
+
+  // Only this call is stamped. The call that originally made the appointment is deliberately
+  // left alone: the appointment still exists, it just moved, so that call is still a booking.
+  await recordCallOutcome(admin, tenant.elevenlabs_agent_id, conversation_id, 'rescheduled', {
+    name: booking.customer_name,
+    phone: booking.phone_numer,
+  })
 
   return NextResponse.json({
     result: `Appointment rescheduled for ${booking.customer_name} to ${date} at ${time} for ${service.name} (${duration_minutes} min). The original appointment has been cancelled.`,

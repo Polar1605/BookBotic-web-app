@@ -6,6 +6,9 @@
     "skipLibCheck": true,
     "strict": true,
     "noEmit": true,
+    // Node's test runner resolves ESM imports, so test files must spell out the `.ts`
+    // extension. Valid only alongside noEmit, which is why it sits directly under it.
+    "allowImportingTsExtensions": true,
     "esModuleInterop": true,
     "module": "esnext",
     "moduleResolution": "bundler",

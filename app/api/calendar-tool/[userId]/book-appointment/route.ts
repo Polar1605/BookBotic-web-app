@@ -4,6 +4,7 @@ import { google } from 'googleapis'
 import { createAdminSupabaseClient } from '@/Backend/supabase-admin'
 import { verifyWebhookSecret } from '@/Backend/verify-webhook-secret'
 import { checkWithinBusinessHours } from '@/Backend/business-hours'
+import { recordCallOutcome } from '@/Backend/call-outcome'
 
 export async function POST(
   req: NextRequest,
@@ -121,6 +122,11 @@ export async function POST(
       result: `Appointment booked for ${customer_name} on ${date} at ${time} for ${service.name} (${duration_minutes} min). Note: booking record could not be saved: ${bookingErr.message}`,
     })
   }
+
+  await recordCallOutcome(admin, tenant.elevenlabs_agent_id, conversation_id, 'booked', {
+    name: customer_name,
+    phone: phone_number,
+  })
 
   return NextResponse.json({
     result: `Appointment booked for ${customer_name} on ${date} at ${time} for ${service.name} (${duration_minutes} min).`,
