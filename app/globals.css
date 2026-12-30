@@ -1,28 +1,36 @@
 @import "tailwindcss";
 
 :root {
-  /* base canvas + surfaces (neutral blackish/grey, not navy) */
-  --canvas: #0a0a0c;
-  --surface: #141417;
-  --surface-2: #1d1d22;
-  --surface-3: #27272d;
+  color-scheme: light;
+
+  /* surfaces */
+  --canvas: #faf9f7;
+  --surface: #ffffff;
+  --surface-2: #f1efeb;
+  --surface-3: #ece9e3;
 
   /* hairlines */
-  --line: #2a2a31;
-  --line-strong: #3a3a42;
+  --line: #e7e4de;
+  --line-strong: #d3cfc6;
 
   /* text */
-  --ink: #f3f4f6;
-  --muted: #96969e;
-  --faint: #63636b;
+  --ink: #14130f;
+  --muted: #625e57;
+  /* same as muted on purpose: anything lighter is too hard to read */
+  --faint: #625e57;
 
-  /* brand accent (from the BookBotics mark) */
-  --accent: #2f6fed;
-  --accent-bright: #5b9dff;
+  /* brand. Blue means something: booked, focused, selected or hovered. */
+  --accent: #0b5ce0;
+  /* blue text on light backgrounds */
+  --accent-bright: #0a47ad;
+  --accent-tint: #e3edfd;
+  /* the robot only */
+  --navy: #072b55;
 
   /* status */
-  --ok: #2dd4bf;
-  --danger: #f87171;
+  --ok: #0a47ad;
+  --danger: #9a2a1b;
+  --danger-tint: #fbeae6;
 }
 
 @theme inline {
@@ -37,26 +45,332 @@
   --color-faint: var(--faint);
   --color-accent: var(--accent);
   --color-accent-bright: var(--accent-bright);
+  --color-accent-tint: var(--accent-tint);
+  --color-navy: var(--navy);
   --color-ok: var(--ok);
   --color-danger: var(--danger);
+  --color-danger-tint: var(--danger-tint);
 
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
   --font-display: var(--font-space-grotesk);
 }
 
-body {
-  background: var(--canvas);
-  color: var(--ink);
-  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+@layer base {
+  body {
+    background: var(--canvas);
+    color: var(--ink);
+    /* Not --font-sans: `@theme inline` never emits that variable, so it would resolve to nothing. */
+    font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  }
+
+  button:not(:disabled),
+  select {
+    cursor: pointer;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
 }
 
-/* subtle grain-free wash so the canvas doesn't read as flat #000 — neutral, no blue tint */
-.bg-canvas-wash {
-  background:
-    radial-gradient(ellipse 900px 500px at 15% -10%, rgba(255, 255, 255, 0.05), transparent 60%),
-    radial-gradient(ellipse 700px 500px at 100% 0%, rgba(255, 255, 255, 0.035), transparent 55%),
-    var(--canvas);
+/* Everything here sits in the components layer so a utility class can still adjust size,
+   padding or radius per use. Hover colours live here too: never set a background, border or
+   text colour on these with a utility, because it would also win over the hover state. */
+@layer components {
+  /* ---- buttons ---- */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 20px;
+    border-radius: 999px;
+    font-size: 15px;
+    font-weight: 500;
+  }
+  .btn,
+  .nav-item {
+    transition: background-color 0.18s, color 0.18s, border-color 0.18s, box-shadow 0.18s, transform 0.18s;
+  }
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  .btn-dark {
+    background: var(--ink);
+    color: #ffffff;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 1px 2px rgba(20, 19, 15, 0.3),
+      0 6px 14px -6px rgba(20, 19, 15, 0.45);
+  }
+  .btn-light {
+    border: 1px solid var(--btn-border, #ddd9d1);
+    background: #ffffff;
+    color: var(--ink);
+    box-shadow: 0 1px 2px rgba(20, 19, 15, 0.08), 0 5px 12px -6px rgba(20, 19, 15, 0.2);
+  }
+  .btn-text {
+    gap: 6px;
+    padding: 0 10px;
+    border-radius: 10px;
+    color: var(--ink);
+  }
+  .btn-del {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 10px;
+    color: var(--muted);
+  }
+
+  /* ---- sidebar links ---- */
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 10px;
+    color: var(--ink);
+    font-size: 15px;
+  }
+
+  @media (hover: hover) {
+    .btn:not(:disabled):hover,
+    .nav-item:hover {
+      transform: translateY(-2px);
+    }
+    .btn-dark:not(:disabled):hover {
+      background: var(--accent);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 12px 22px -8px rgba(11, 92, 224, 0.65);
+    }
+    .btn-light:not(:disabled):hover {
+      border-color: var(--accent);
+      background: var(--accent-tint);
+      color: var(--accent-bright);
+      box-shadow: 0 10px 18px -8px rgba(11, 92, 224, 0.4);
+    }
+    .btn-text:not(:disabled):hover {
+      background: var(--accent-tint);
+      color: var(--accent-bright);
+    }
+    .btn-del:not(:disabled):hover {
+      background: var(--danger-tint);
+      color: var(--danger);
+    }
+    .nav-item:hover {
+      background: #ffffff;
+      color: var(--accent-bright);
+      box-shadow: 0 8px 16px -8px rgba(20, 19, 15, 0.28);
+    }
+  }
+  .btn:not(:disabled):active,
+  .nav-item:active {
+    transform: translateY(0) scale(0.98);
+  }
+  .nav-item[aria-current] {
+    background: #ffffff;
+    font-weight: 500;
+    box-shadow: 0 0 0 1px var(--line), 0 6px 14px -8px rgba(20, 19, 15, 0.3);
+  }
+
+  /* ---- inputs ---- */
+  .input {
+    width: 100%;
+    min-height: 46px;
+    padding: 0 14px;
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    background: #ffffff;
+    color: var(--ink);
+    font-size: 16px;
+  }
+  .input::placeholder {
+    color: var(--muted);
+    opacity: 0.75;
+  }
+  .input[type="number"] {
+    appearance: textfield;
+  }
+  .input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  /* ---- the blue fanned-pages texture. Used sparingly: landing hero, first feature card,
+     transcript header and the account circle. ---- */
+  .page-field {
+    background: var(--accent) url("/page-field.jpg") center / cover;
+  }
+
+  /* ---- landing: panels that float slightly off the page ---- */
+  .lift {
+    box-shadow: inset 0 1px 0 #ffffff, 0 0 0 1px rgba(20, 19, 15, 0.06), 0 2px 4px rgba(20, 19, 15, 0.05),
+      0 12px 20px -8px rgba(20, 19, 15, 0.14), 0 30px 44px -20px rgba(20, 19, 15, 0.2);
+  }
+  .lift-card {
+    transition: transform 0.25s, box-shadow 0.25s;
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .lift-card:hover {
+      transform: translateY(-5px);
+      box-shadow: inset 0 1px 0 #ffffff, 0 0 0 1px rgba(20, 19, 15, 0.06), 0 4px 8px rgba(20, 19, 15, 0.05),
+        0 20px 30px -10px rgba(20, 19, 15, 0.17), 0 44px 56px -22px rgba(20, 19, 15, 0.25);
+    }
+  }
+
+  /* ---- landing: waveform bars. Grey is the caller, blue the assistant. ---- */
+  .rod {
+    flex: none;
+    width: 7px;
+    border-radius: 4px;
+    background: linear-gradient(90deg, #d9d5cc, #b9b4a9 45%, #8d877b);
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.75), 4px 7px 7px -2px rgba(20, 19, 15, 0.26);
+  }
+  .rod-ai {
+    background: linear-gradient(90deg, #6fa5fa, #0b5ce0 45%, #083f9e);
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.6), 4px 7px 7px -2px rgba(8, 63, 158, 0.38);
+  }
+  @media (max-width: 860px) {
+    .rod { width: 5px; }
+    .rod:nth-child(3n) { display: none; }
+  }
+  @media (max-width: 560px) {
+    .rod:nth-child(3n + 2) { display: none; }
+  }
+
+  /* ---- landing: the open book. Two curved pages that stack into one card on small screens. ---- */
+  .book { padding-top: 158px; }
+  .book-page { position: relative; flex: 1 1 320px; min-width: 0; }
+  .book-page > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .book-page-body { padding: 48px 40px 74px; }
+  .book-page:first-child .book-page-head { padding-right: 90px; }
+  .book-page:last-child .book-page-head { padding-left: 90px; text-align: right; }
+  @media (max-width: 860px) {
+    .book { padding-top: 186px; }
+    .book-page { flex-basis: 100%; background: #ffffff; }
+    .book-page > svg { display: none; }
+    .book-page-body { padding: 26px 22px; }
+    .book-page .book-page-head.book-page-head { padding: 0; text-align: left; }
+    .book-page:first-child { border-radius: 16px 16px 0 0; }
+    .book-page:last-child { border-radius: 0 0 16px 16px; }
+  }
+
+  /* ---- how it works: one line of the call ---- */
+  .turn {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0 40px;
+    padding: 22px 0;
+    border-top: 1px solid var(--line);
+  }
+  @media (max-width: 760px) {
+    .turn { grid-template-columns: 44px minmax(0, 1fr); gap: 12px; }
+    .turn > p { grid-column: 2; }
+  }
+
+  /* ---- dashboard: call log ---- */
+  .call-log { border-collapse: separate; border-spacing: 0; overflow: clip; }
+  .call-log th { padding: 10px; font-size: 14px; font-weight: 400; color: var(--muted); }
+  .call-log td { padding: 14px 10px; border-top: 1px solid var(--line); white-space: nowrap; }
+  .call-log tr > *:first-child { padding-left: 22px; }
+  .call-log tr > *:last-child { padding-right: 22px; }
+  .call-log tbody tr { cursor: pointer; }
+  .call-log tbody tr:hover td { background: var(--canvas); }
+  .call-log tbody tr[data-selected="true"] td { background: var(--surface-2); }
+
+  /* ---- setup: a stack of paper with folder tabs ---- */
+  .folder {
+    position: relative;
+    z-index: 0;
+    filter: drop-shadow(0 1px 1px rgba(20, 19, 15, 0.1)) drop-shadow(0 14px 22px rgba(20, 19, 15, 0.13));
+  }
+  .folder::before,
+  .folder::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    height: 60px;
+    border: 1px solid var(--line-strong);
+    border-radius: 0 0 18px 18px;
+  }
+  .folder::before { left: 12px; right: 12px; bottom: -9px; background: var(--surface-2); }
+  .folder::after { left: 26px; right: 26px; bottom: -18px; z-index: -2; background: #e4e0d8; }
+
+  .folder-tabs {
+    display: flex;
+    align-items: flex-end;
+    position: relative;
+    z-index: 1;
+    margin: -16px 0 -1px;
+    padding: 16px 16px 0 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  .folder-tab {
+    position: relative;
+    flex: none;
+    min-height: 46px;
+    margin: 0 -5px 1px 0;
+    padding: 0 26px;
+    border: 1px solid #cfcabf;
+    border-bottom: 0;
+    border-radius: 14px 14px 0 0;
+    background: linear-gradient(#f3f1ec, #dfdad0);
+    color: #4b463e;
+    font-size: 15px;
+    font-weight: 500;
+    box-shadow: inset 0 1px 0 #ffffff, inset 0 -9px 10px -8px rgba(20, 19, 15, 0.28),
+      4px 0 8px -4px rgba(20, 19, 15, 0.28);
+    transition: transform 0.2s, background-color 0.2s, color 0.2s, min-height 0.2s;
+  }
+  .folder-tab[aria-selected="true"] {
+    z-index: 2;
+    min-height: 58px;
+    margin-bottom: 0;
+    border-color: #ddd9d1;
+    background: #ffffff;
+    color: var(--ink);
+    box-shadow: inset 0 3px 0 var(--accent), -7px 0 12px -5px rgba(20, 19, 15, 0.22),
+      7px 0 12px -5px rgba(20, 19, 15, 0.22);
+  }
+  @media (hover: hover) {
+    .folder-tab[aria-selected="false"]:hover {
+      z-index: 1;
+      min-height: 54px;
+      border-color: #8fb4f2;
+      background: linear-gradient(#e3edfd, #c4d9fa);
+      color: var(--accent-bright);
+    }
+  }
+  .folder-tab:focus-visible { outline-offset: -5px; }
+  @media (max-width: 900px) {
+    .folder-tab { padding: 0 17px; }
+    .input[type="number"] { padding: 0 10px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .btn,
+    .nav-item,
+    .folder-tab {
+      transition: none;
+    }
+    .btn:not(:disabled):hover,
+    .btn:not(:disabled):active,
+    .nav-item:hover,
+    .nav-item:active {
+      transform: none;
+    }
+  }
 }
 
 @keyframes fade-in-up {
@@ -69,49 +383,32 @@ body {
   to { opacity: 1; }
 }
 
-@keyframes scale-in {
-  from { opacity: 0; transform: scale(0.96); }
-  to { opacity: 1; transform: scale(1); }
-}
-
 @keyframes shimmer {
   from { background-position: 200% 0; }
   to { background-position: -200% 0; }
 }
 
-/* the signature motif: a soft voice-waveform pulse, used sparingly */
-@keyframes wave-pulse {
-  0%, 100% { transform: scaleY(0.35); }
-  50% { transform: scaleY(1); }
-}
-
-/* gentle ambient drift for hero elements */
-@keyframes float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-10px); }
+@keyframes blink {
+  0%, 94%, 100% { transform: scaleY(1); }
+  97% { transform: scaleY(0.1); }
 }
 
 .animate-fade-in-up { animation: fade-in-up 0.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .animate-fade-in { animation: fade-in 0.5s ease-out both; }
-.animate-scale-in { animation: scale-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) both; }
 
 .animate-shimmer {
-  background-image: linear-gradient(90deg, rgba(29, 29, 34, 0.6) 25%, rgba(42, 42, 49, 0.8) 50%, rgba(29, 29, 34, 0.6) 75%);
+  background-image: linear-gradient(90deg, var(--surface-3) 25%, var(--surface-2) 50%, var(--surface-3) 75%);
   background-size: 200% 100%;
   animation: shimmer 1.6s ease-in-out infinite;
 }
 
-.waveform-bar {
-  animation: wave-pulse 1.8s ease-in-out infinite;
-  transform-origin: center;
+.robot-eyes {
+  transform-origin: 512px 396px;
+  animation: blink 5s infinite;
 }
 
-.animate-float { animation: float 5s ease-in-out infinite; }
-.animate-float-slow { animation: float 6.5s ease-in-out infinite; }
-
 @media (prefers-reduced-motion: reduce) {
-  .animate-fade-in-up, .animate-fade-in, .animate-scale-in, .animate-shimmer, .waveform-bar,
-  .animate-ping, .animate-spin, .animate-float, .animate-float-slow {
+  .animate-fade-in-up, .animate-fade-in, .animate-shimmer, .animate-spin, .robot-eyes {
     animation: none !important;
   }
 }

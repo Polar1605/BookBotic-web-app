@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import Waveform from "../components/Waveform";
 import Reveal from "../components/Reveal";
 
 export const metadata: Metadata = {
-  title: "How it works — BookBotics",
-  description:
-    "A walk through one real phone call, second by second: what your AI assistant says, what it checks, and what ends up on your calendar.",
+  title: "How it works | BookBotics",
+  description: "See what your assistant says and does on a call from the first ring to the booking.",
 };
+
+const HERO_TITLE = ["Your phone rings at 7:40pm", "and you don't have to pick it up"];
+const HERO_BODY =
+  "Your assistant takes the call for you because it already knows your prices and when you're free. Here's what one call sounds like from the first ring to the booking.";
 
 // The page's spine: one call, annotated. Timestamps are real structure here — a call is a
 // sequence in time — rather than decorative step numbers.
@@ -16,304 +18,256 @@ const MOMENTS: {
   speaker: "agent" | "caller";
   line: string;
   note: string;
+  booked?: boolean;
 }[] = [
   {
     at: "0:02",
     speaker: "agent",
-    line: "Hi, this is Robin from Northside Barbers. How can I help you today?",
-    note: "It picks up on the first ring, at any hour — evenings, weekends, and while you are mid-appointment. It introduces itself with your business name and the name you chose for it.",
+    line: "Hi this is Robin from Northside Barbers, how can I help?",
+    note: "It picks up on the first ring at any hour even if you're halfway through an appointment. It greets people with your business name and whatever name you gave it.",
   },
   {
     at: "0:09",
     speaker: "caller",
-    line: "Hey — got anything for a fade tomorrow evening?",
-    note: "Callers talk normally. There is no menu, no “press 1 for bookings”, and no need to say anything in a particular way.",
+    line: "Hey have you got anything for a fade tomorrow evening?",
+    note: "People can talk the way they normally do because there's no menu to get through or special phrase to remember.",
   },
   {
     at: "0:14",
     speaker: "agent",
-    line: "We do fades — that's 45 minutes, $35. Let me check tomorrow for you.",
-    note: "The price and the length come straight from the service list you filled in. It quotes your numbers and cannot invent its own.",
+    line: "Yeah a fade is $35 and takes 45 minutes. Let me check tomorrow for you.",
+    note: "The price and duration come from the service list you filled in so it only quotes your own numbers.",
   },
   {
     at: "0:23",
     speaker: "agent",
-    line: "I've got 6:15 or 7:00 free. Which suits you better?",
-    note: "Before offering anything it reads your real calendar and your opening hours for that day. Times you are busy or closed are never offered.",
+    line: "I've got 6:15 or 7:00 free so which one works better?",
+    note: "It checks your calendar and opening hours first so it only offers times when you're actually free.",
   },
   {
     at: "0:31",
     speaker: "caller",
-    line: "Seven o'clock. It's Marcus, on 9019 2231.",
-    note: "It takes the name and number it needs to hold the appointment, and reads them back if anything was unclear.",
+    line: "7:00 works and it's Marcus on 9019 2231",
+    note: "It asks for the name and number it needs to hold the booking and reads them back if something wasn't clear.",
   },
   {
     at: "0:44",
     speaker: "agent",
-    line: "You're booked in, Marcus — fade, tomorrow at 7:00. See you then.",
-    note: "The appointment is written to your calendar during the call. If a second caller asks for 7:00 a moment later, they are told it has gone.",
+    line: "All done Marcus, you're booked in for a fade tomorrow at 7:00",
+    note: "The booking goes into your calendar while the caller is still on the phone so the next person who asks for 7:00 will be told it has gone.",
+    booked: true,
   },
   {
     at: "0:49",
     speaker: "caller",
-    line: "Perfect, thanks.",
-    note: "Once the call ends, it appears in your dashboard — who rang, how long it lasted, whether it turned into a booking, and the full conversation.",
+    line: "Perfect thanks",
+    note: "After the call you can open your dashboard to see who rang and read the whole conversation.",
   },
 ];
 
 const CAPABILITIES = [
   {
     title: "Answers every call",
-    body: "Day, night, weekends, and while you are busy with someone else. Nothing reaches voicemail, so nothing is lost.",
+    body: "It picks up at night and on weekends and while you're with another customer so calls don't end up in voicemail.",
   },
   {
     title: "Quotes your prices",
-    body: "It knows only the services you added, with your durations and your prices. It will not guess at a job it has never heard of.",
+    body: "It only knows the services you've added so it won't make up a price for something you don't do.",
   },
   {
     title: "Never double-books",
-    body: "Every time it offers is checked against your live calendar first, so two people cannot end up in the same slot.",
+    body: "It checks your live calendar before offering a time so two people can't end up in the same slot.",
   },
   {
     title: "Stays inside your hours",
-    body: "Set the windows you are open, day by day. It will not book outside them, even when a caller asks nicely.",
+    body: "You choose when you're open each day and it won't book outside that even if a caller asks nicely.",
   },
   {
     title: "Moves and cancels bookings",
-    body: "Callers can change or cancel what they already have. If the new time turns out to be taken, their original appointment is left exactly as it was.",
+    body: "Callers can ring back to change or cancel. If the new time is already taken their original booking stays put.",
   },
   {
     title: "Writes everything down",
-    body: "Each call is saved as a transcript you can read back later, alongside its length and whether it ended in a booking.",
+    body: "Every call is saved as a transcript you can read later along with how long it took and whether they booked.",
   },
 ];
 
 const SETUP = [
   {
     title: "Who it is",
-    body: "Your business name, and the name your assistant introduces itself with on every call.",
+    body: "Your business name and the name your assistant gives when it picks up.",
   },
   {
     title: "What it knows",
-    body: "Your assistant knows your business only through what you write in its instructions — everything else is a blank. Tell it what you would tell someone on their first day behind the counter: how you like customers greeted, where to park, what you do not take on, anything you always get asked. The more you put in, the fewer calls end with “let me get someone to ring you back”.",
+    body: "Your assistant only knows what you write in its instructions so tell it what you'd tell someone on their first day. That could be where customers can park or the jobs you don't take on. The more you add the less often it has to say “let me get someone to ring you back”.",
   },
   {
     title: "What you sell",
-    body: "Each service with how long it takes and what it costs. It needs at least one before it can book anything.",
+    body: "List each service with its price and how long it takes. You need at least one before it can book anything.",
   },
   {
     title: "When you're open",
-    body: "One or more windows per day. A day with no windows is treated as closed.",
+    body: "Add the hours you're open each day and leave a day empty if you're closed.",
   },
 ];
 
+const AFTERWARDS =
+  "Click any call to read the full conversation. You'll also see how many calls came in that month and how many turned into bookings.";
+
+const SECTION_HEADING = "text-[clamp(30px,3.2vw,44px)] font-normal leading-[1.1] tracking-[-0.03em]";
+const HALF_HEADING = "text-[clamp(28px,2.7vw,38px)] font-normal leading-[1.1] tracking-[-0.03em]";
+
+function bubbleClass(moment: (typeof MOMENTS)[number]) {
+  if (moment.booked) return "bg-accent text-white";
+  if (moment.speaker === "agent") return "bg-[#EFEDE8]";
+  return "bg-surface shadow-[inset_0_0_0_1px_#DDD9D1]";
+}
+
 export default function HowItWorksPage() {
   return (
-    <main className="min-h-screen bg-canvas text-ink">
-      <section className="bg-canvas-wash">
-        <div className="mx-auto max-w-5xl px-6 pb-16 pt-16 md:pb-24 md:pt-24">
-          <p className="animate-fade-in-up font-mono text-xs uppercase tracking-[0.2em] text-accent-bright">
-            How it works
-          </p>
-          <h1
-            className="animate-fade-in-up mt-5 max-w-3xl font-display text-4xl font-semibold leading-[1.1] tracking-tight text-ink md:text-5xl"
-            style={{ animationDelay: "60ms" }}
-          >
-            Your phone rings at 7:40pm.
-            <br />
-            Nobody has to pick it up.
-          </h1>
-          <p
-            className="animate-fade-in-up mt-6 max-w-xl text-lg leading-relaxed text-muted"
-            style={{ animationDelay: "120ms" }}
-          >
-            Your assistant answers instead — it knows what you charge, what you have free, and when you are open.
-            Here is one call from the first ring to the appointment in your calendar.
-          </p>
-
-          <div
-            className="animate-fade-in-up mt-10 inline-flex items-center gap-3 rounded-full border border-line bg-surface/90 px-4 py-2.5 shadow-2xl shadow-black/40 backdrop-blur-md"
-            style={{ animationDelay: "180ms" }}
-          >
-            <span className="relative flex h-2 w-2 shrink-0">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-ok opacity-75" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-ok" />
-            </span>
-            <span className="text-xs font-medium text-ink">Call in progress</span>
-            <Waveform bars={4} size="sm" />
-            <span className="font-mono text-xs text-faint">0:49</span>
-          </div>
-        </div>
+    <main className="min-h-screen bg-canvas text-[17px] text-ink">
+      <section className="mx-auto max-w-[1200px] px-6 pb-[88px] pt-16">
+        <h1 className="animate-fade-in-up text-[clamp(36px,4.4vw,60px)] font-normal leading-[1.04] tracking-[-0.045em]">
+          {HERO_TITLE[0]}
+          <br />
+          <span className="text-[#7B766D]">{HERO_TITLE[1]}</span>
+        </h1>
+        <p
+          className="animate-fade-in-up mt-7 max-w-[620px] text-[19px] text-muted text-pretty"
+          style={{ animationDelay: "120ms" }}
+        >
+          {HERO_BODY}
+        </p>
       </section>
 
       {/* The signature: one call, annotated second by second. */}
-      <section>
-        <div className="mx-auto max-w-5xl px-6 py-20">
+      <section className="border-y border-line">
+        <div className="mx-auto max-w-[1200px] px-6 py-[88px]">
           <Reveal>
-            <h2 className="font-display text-3xl font-semibold text-ink">The call, second by second</h2>
-            {/* Deliberately not "on the left / on the right" — the two columns stack on
-                phones, where that would describe a layout the reader cannot see. */}
-            <p className="mt-3 max-w-xl text-muted">
-              What the caller hears, paired with what your assistant is doing at that moment.
+            <h2 className={SECTION_HEADING}>What happens on a call</h2>
+            <p className="mb-10 mt-[14px] max-w-[560px] text-muted text-pretty">
+              You can read what gets said along with what your assistant is doing at the time.
             </p>
           </Reveal>
 
-          <div className="relative mt-12">
-            {/* The spine the timestamps sit on. Hidden from assistive tech — the mm:ss
-                labels already carry the ordering. */}
-            <div
-              className="absolute bottom-6 left-[7px] top-2 w-px bg-gradient-to-b from-accent/50 via-line to-transparent"
-              aria-hidden
-            />
-
-            <ol className="space-y-10">
-              {MOMENTS.map((moment, i) => (
-                <li key={moment.at} className="relative pl-8 md:pl-12">
-                  <span
-                    className="absolute left-0 top-1.5 h-[15px] w-[15px] rounded-full border-2 border-canvas bg-surface-3"
-                    aria-hidden
-                  />
-                  <Reveal delay={40}>
-                    <div className="grid gap-4 md:grid-cols-2 md:gap-8">
-                      <div>
-                        <div className="mb-2 flex items-center gap-2">
-                          <span className="font-mono text-xs text-faint">{moment.at}</span>
-                          <span className="text-xs font-medium uppercase tracking-wide text-faint">
-                            {moment.speaker === "agent" ? "AI Assistant" : "Caller"}
-                          </span>
-                          {moment.speaker === "agent" ? <Waveform bars={3} size="sm" className="scale-75" /> : null}
-                        </div>
-                        <p
-                          className={`rounded-2xl px-4 py-3 text-sm leading-relaxed text-ink ${
-                            moment.speaker === "agent" ? "bg-accent/10" : "bg-surface-2"
-                          }`}
-                        >
-                          {moment.line}
-                        </p>
-                      </div>
-                      <p className="text-sm leading-relaxed text-muted md:pt-7">{moment.note}</p>
+          <ol>
+            {MOMENTS.map((moment) => (
+              <li key={moment.at}>
+                <Reveal delay={40} className="turn">
+                  <span className="pt-[14px] font-mono text-[15px] text-muted">{moment.at}</span>
+                  <div className={`self-start rounded-[4px_16px_16px_16px] px-[18px] py-[14px] ${bubbleClass(moment)}`}>
+                    <div className={`text-[14px] ${moment.booked ? "" : "text-muted"}`}>
+                      {moment.speaker === "agent" ? "AI Assistant" : "Caller"}
                     </div>
-                  </Reveal>
-                  {i === MOMENTS.length - 1 ? (
-                    <Reveal delay={80}>
-                      <p className="mt-8 font-mono text-xs text-faint">0:52 · call ended</p>
-                    </Reveal>
-                  ) : null}
-                </li>
-              ))}
-            </ol>
+                    {moment.line}
+                  </div>
+                  <p className="pt-[14px] text-[16px] text-muted text-pretty">{moment.note}</p>
+                </Reveal>
+              </li>
+            ))}
+          </ol>
+          <div className="border-t border-line pt-[18px] text-[15px] text-muted">
+            <span className="font-mono">0:52</span>&nbsp;&nbsp;Call ended
           </div>
         </div>
       </section>
 
-      <section>
-        <div className="mx-auto max-w-5xl px-6 py-20">
-          <Reveal>
-            <h2 className="font-display text-3xl font-semibold text-ink">What it can handle</h2>
-          </Reveal>
-          <div className="mt-10 grid gap-6 md:grid-cols-3">
-            {CAPABILITIES.map((item, i) => (
-              <Reveal key={item.title} delay={i * 90}>
-                <div className="h-full rounded-3xl border border-line bg-surface p-6 transition-all duration-200 hover:-translate-y-1 hover:border-line-strong">
-                  <h3 className="text-base font-semibold text-ink">{item.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-muted">{item.body}</p>
-                </div>
+      <section className="mx-auto max-w-[1200px] px-6 py-24">
+        <Reveal>
+          <h2 className={`${SECTION_HEADING} mb-11`}>What it can handle</h2>
+        </Reveal>
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(300px,100%),1fr))] gap-[14px]">
+          {CAPABILITIES.map((item, i) => (
+            <Reveal key={item.title} delay={i * 90}>
+              <div className="h-full rounded-[18px] bg-surface-2 px-6 pb-7 pt-6">
+                <h3 className="mb-2 text-[18px] font-medium tracking-[-0.02em]">{item.title}</h3>
+                <p className="text-[16px] text-muted text-pretty">{item.body}</p>
+              </div>
+            </Reveal>
+          ))}
+        </div>
+      </section>
+
+      <section className="border-t border-line">
+        <div className="mx-auto flex max-w-[1200px] flex-wrap gap-x-20 gap-y-[72px] px-6 py-24">
+          {/* Linked to from the AI Assistant form. */}
+          <div id="what-you-set-up" className="min-w-0 flex-[1.15_1_420px] scroll-mt-8">
+            <Reveal>
+              <h2 className={HALF_HEADING}>What you set up</h2>
+              <p className="mb-7 mt-[14px] text-muted text-pretty">
+                There are only four things to fill in and any change you make is used on the very next call.
+              </p>
+            </Reveal>
+            {SETUP.map((item, i) => (
+              <Reveal
+                key={item.title}
+                delay={i * 90}
+                className={`border-t border-line pt-[18px] ${i === SETUP.length - 1 ? "pb-[26px]" : "pb-[18px]"}`}
+              >
+                <h3 className="mb-1 text-[18px] font-medium">{item.title}</h3>
+                <p className="text-[16px] text-muted">{item.body}</p>
               </Reveal>
             ))}
+            <Link href="/AI_Assistant" className="btn btn-dark min-h-[52px] px-6 text-[16px]">
+              Set up your assistant
+            </Link>
           </div>
-        </div>
-      </section>
 
-      <section>
-        <div className="mx-auto max-w-5xl px-6 pb-28 pt-20">
-          <div className="grid gap-12 md:grid-cols-2 md:gap-16">
-            {/* Linked to from the AI Assistant form. scroll-mt clears the sticky header,
-                which would otherwise land on top of the heading. */}
-            <div id="what-you-set-up" className="scroll-mt-28">
-              <Reveal>
-                <h2 className="font-display text-3xl font-semibold text-ink">What you set up</h2>
-                <p className="mt-3 text-muted">
-                  Four things, once. Change any of them and your assistant follows the new version on the very next
-                  call.
-                </p>
-              </Reveal>
-              <div className="mt-8 space-y-4">
-                {SETUP.map((item, i) => (
-                  <Reveal key={item.title} delay={i * 90}>
-                    <div className="rounded-2xl border border-line bg-surface p-5 transition-colors duration-150 hover:border-line-strong">
-                      <h3 className="text-sm font-semibold text-ink">{item.title}</h3>
-                      <p className="mt-1.5 text-sm leading-relaxed text-muted">{item.body}</p>
-                    </div>
-                  </Reveal>
-                ))}
-              </div>
-              <Reveal delay={270}>
-                <Link
-                  href="/AI_Assistant"
-                  className="mt-6 inline-flex items-center gap-1.5 rounded-full text-sm font-medium text-accent-bright transition-colors duration-150 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
-                >
-                  Set these up on the AI Assistant page
-                  <span aria-hidden>→</span>
-                </Link>
-              </Reveal>
-            </div>
-
-            <div>
-              <Reveal>
-                <h2 className="font-display text-3xl font-semibold text-ink">What you see afterwards</h2>
-                <p className="mt-3 text-muted">
-                  Every call lands in your dashboard, whether it booked or not — so you can hear what your customers
-                  are actually asking for.
-                </p>
-              </Reveal>
-              <Reveal delay={90}>
-                <div className="mt-8 overflow-hidden rounded-3xl border border-line bg-surface p-5 shadow-2xl shadow-black/40">
-                  <div className="mb-4 flex items-center justify-between">
-                    <span className="text-sm font-medium text-ink">Call Log</span>
-                    <span className="text-xs text-faint">Yesterday</span>
-                  </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-sm">
-                      <thead>
-                        <tr className="text-xs text-faint">
-                          <th className="pb-3 pr-4 font-medium">Caller</th>
-                          <th className="pb-3 pr-4 font-medium">Duration</th>
-                          <th className="pb-3 font-medium">Outcome</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr className="border-t border-line">
-                          <td className="py-3 pr-4 font-mono text-xs text-muted">Marcus</td>
-                          <td className="py-3 pr-4 font-mono text-xs text-muted">0:52</td>
-                          <td className="py-3">
-                            <span className="inline-flex items-center rounded-full bg-ok/10 px-2.5 py-1 text-xs font-medium text-ok">
-                              Booked
-                            </span>
-                          </td>
-                        </tr>
-                        <tr className="border-t border-line">
-                          <td className="py-3 pr-4 font-mono text-xs text-muted">—</td>
-                          <td className="py-3 pr-4 font-mono text-xs text-muted">0:18</td>
-                          <td className="py-3">
-                            <span className="inline-flex items-center rounded-full bg-surface-2 px-2.5 py-1 text-xs font-medium text-faint">
-                              Not booked
-                            </span>
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                  <p className="mt-5 text-sm leading-relaxed text-muted">
-                    Open any row to read the conversation word for word. Above the log you get the month&rsquo;s totals:
-                    calls taken, calls booked, and how long the average one lasted.
-                  </p>
+          <div className="min-w-0 flex-[1_1_380px]">
+            <Reveal>
+              <h2 className={HALF_HEADING}>What you see afterwards</h2>
+              <p className="mb-7 mt-[14px] text-muted text-pretty">
+                Every call shows up in your dashboard even if nobody booked so you can see what customers are really
+                asking for.
+              </p>
+            </Reveal>
+            <Reveal delay={90}>
+              <div className="rounded-[18px] bg-surface-2 px-6 pb-3 pt-[22px]">
+                <div className="flex justify-between gap-4 pb-3">
+                  <span className="font-medium">Call Log</span>
+                  <span className="text-[15px] text-muted">Yesterday</span>
                 </div>
-              </Reveal>
-            </div>
+                <table className="w-full border-separate border-spacing-0 text-left text-[16px]">
+                  <thead>
+                    <tr className="text-[14px] text-muted">
+                      <th scope="col" className="w-[38%] py-2 font-medium">
+                        Caller
+                      </th>
+                      <th scope="col" className="w-[27%] py-2 font-medium">
+                        Duration
+                      </th>
+                      <th scope="col" className="w-[35%] py-2 font-medium">
+                        Outcome
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td className="border-t border-line py-[14px] font-medium">Marcus</td>
+                      <td className="border-t border-line py-[14px] font-mono text-[15px]">0:52</td>
+                      <td className="border-t border-line py-[14px]">
+                        <span className="rounded-full bg-accent px-3 py-1 text-[14px] font-medium text-white">
+                          Booked
+                        </span>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="border-t border-line py-[14px]">—</td>
+                      <td className="border-t border-line py-[14px] font-mono text-[15px]">0:18</td>
+                      <td className="border-t border-line py-[14px]">
+                        <span className="rounded-full bg-surface px-3 py-1 text-[14px] font-medium text-muted">
+                          Not booked
+                        </span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p className="mt-5 text-[16px] text-muted text-pretty">{AFTERWARDS}</p>
+            </Reveal>
           </div>
         </div>
       </section>
-
     </main>
   );
 }

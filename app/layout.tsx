@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono, Space_Grotesk } from "next/font/google";
 import { ClerkProvider } from '@clerk/nextjs'
 import './globals.css'
-import SiteHeader from "./components/SiteHeader";
+import AppShell from "./components/AppShell";
 
 export default function RootLayout({
   children,
@@ -13,8 +13,7 @@ export default function RootLayout({
     <html lang="en">
       <body className={`${geistSans.variable} ${geistMono.variable} ${spaceGrotesk.variable} antialiased`}>
         <ClerkProvider>
-          <SiteHeader />
-          {children}
+          <AppShell>{children}</AppShell>
         </ClerkProvider>
       </body>
     </html>
@@ -38,8 +37,8 @@ const spaceGrotesk = Space_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: "BookBotics — AI that answers your phone and books the job",
-  description: "BookBotics answers every call, quotes your services, and books the appointment — so nothing goes to voicemail.",
+  title: "BookBotics | AI that answers your phone",
+  description: "BookBotics answers your business phone and books people into your calendar so calls stop going to voicemail.",
 };
 
 

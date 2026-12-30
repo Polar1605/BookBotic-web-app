@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Waveform from "../components/Waveform";
+import RobotHead from "../components/RobotHead";
 
 type CallOutcome = "booked" | "booking_cancelled" | "cancelled" | "rescheduled";
 
@@ -65,23 +65,23 @@ function formatCallerPhone(call: Pick<CallSummary, "customer_phone" | "caller_nu
 // land in the "Not booked" bucket, which read as a wasted call when it was nothing of the
 // sort. Rows with no outcome predate the column and fall back to the `booked` boolean.
 const OUTCOME_BADGES: Record<CallOutcome, { label: string; className: string }> = {
-  booked: { label: "Booked", className: "bg-ok/10 text-ok" },
-  rescheduled: { label: "Rescheduled", className: "bg-accent-bright/10 text-accent-bright" },
-  cancelled: { label: "Cancelled", className: "bg-danger/10 text-danger" },
-  booking_cancelled: { label: "Booking cancelled", className: "bg-danger/10 text-danger" },
+  booked: { label: "Booked", className: "bg-accent-tint text-accent-bright" },
+  rescheduled: { label: "Rescheduled", className: "bg-surface-2 text-ink" },
+  cancelled: { label: "Cancelled", className: "bg-danger-tint text-danger" },
+  booking_cancelled: { label: "Booking cancelled", className: "bg-danger-tint text-danger" },
 };
 
+function isBooked(call: Pick<CallSummary, "outcome" | "booked">) {
+  return call.outcome ? call.outcome === "booked" : call.booked;
+}
+
 function OutcomeBadge({ call }: { call: Pick<CallSummary, "outcome" | "booked"> }) {
-  const badge = call.outcome
-    ? OUTCOME_BADGES[call.outcome]
-    : call.booked
-      ? OUTCOME_BADGES.booked
-      : null;
+  const badge = call.outcome ? OUTCOME_BADGES[call.outcome] : isBooked(call) ? OUTCOME_BADGES.booked : null;
 
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium ${
-        badge?.className ?? "bg-surface-2 text-faint"
+      className={`whitespace-nowrap rounded-full px-3 py-1 text-[14px] font-medium ${
+        badge?.className ?? "bg-surface-2 text-muted"
       }`}
     >
       {badge?.label ?? "Not booked"}
@@ -122,71 +122,29 @@ function useCountUp(target: number, enabled: boolean, duration = 700) {
 }
 
 function SelectPill({
+  label,
   value,
   options,
   onChange,
-  divider = false,
 }: {
+  label: string;
   value: number;
   options: { value: number; label: string }[];
   onChange: (value: number) => void;
-  divider?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    function handleClick(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
-    }
-    document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
-  }, [open]);
-
-  const current = options.find((o) => o.value === value);
-
   return (
-    <div ref={ref} className={`relative ${divider ? "border-r border-accent/20" : ""}`}>
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-ink transition-colors hover:bg-accent/10"
-      >
-        {current?.label}
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 20 20"
-          fill="currentColor"
-          className={`h-3.5 w-3.5 text-accent-bright transition-transform ${open ? "rotate-180" : ""}`}
-        >
-          <path
-            fillRule="evenodd"
-            d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
-            clipRule="evenodd"
-          />
-        </svg>
-      </button>
-      {open && (
-        <div className="absolute left-0 top-full z-10 min-w-full rounded-b-2xl border border-t-0 border-accent/25 bg-surface-2 p-1 shadow-2xl shadow-black/50">
-          {options.map((o) => (
-            <button
-              key={o.value}
-              type="button"
-              onClick={() => {
-                onChange(o.value);
-                setOpen(false);
-              }}
-              className={`block w-full whitespace-nowrap rounded-xl px-3 py-2 text-left text-sm transition-colors ${
-                o.value === value ? "bg-accent/20 text-accent-bright" : "text-ink hover:bg-surface-3"
-              }`}
-            >
-              {o.label}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
+    <select
+      aria-label={label}
+      value={value}
+      onChange={(e) => onChange(Number(e.target.value))}
+      className="min-h-[44px] rounded-full border border-line-strong bg-surface px-[14px] text-[15px] text-ink"
+    >
+      {options.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </select>
   );
 }
 
@@ -205,8 +163,14 @@ export default function DashboardPage() {
   const [selectedYear, setSelectedYear] = useState(currentYear);
   const [selectedMonth, setSelectedMonth] = useState(currentMonth);
 
+  // The row that was clicked; `selected` is its transcript once that has loaded.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selected, setSelected] = useState<CallDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState("");
+  const latestRequest = useRef<string | null>(null);
+  const logRef = useRef<HTMLElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
 
   const yearOptions = [];
   for (let y = currentYear; y >= MIN_YEAR; y--) yearOptions.push(y);
@@ -214,16 +178,29 @@ export default function DashboardPage() {
   const maxMonthForSelectedYear = selectedYear === currentYear ? currentMonth : 12;
   const monthOptions = MONTH_LABELS.slice(0, maxMonthForSelectedYear).map((label, i) => ({ value: i + 1, label }));
 
+  function closeCall() {
+    latestRequest.current = null;
+    setSelectedId(null);
+    setSelected(null);
+    setDetailLoading(false);
+    setDetailError("");
+  }
+
+  function handlePageChange(nextPage: number) {
+    setPage(nextPage);
+    closeCall();
+  }
+
   function handleYearChange(year: number) {
     setSelectedYear(year);
     const maxMonth = year === currentYear ? currentMonth : 12;
     setSelectedMonth((m) => Math.min(m, maxMonth));
-    setPage(1);
+    handlePageChange(1);
   }
 
   function handleMonthChange(month: number) {
     setSelectedMonth(month);
-    setPage(1);
+    handlePageChange(1);
   }
 
   useEffect(() => {
@@ -243,14 +220,14 @@ export default function DashboardPage() {
         }
         if (!response.ok) {
           const errorData = await response.json().catch(() => ({}));
-          throw new Error(errorData?.error ?? "Failed to load call activity.");
+          throw new Error(errorData?.error ?? "We couldn't load your calls so try refreshing the page");
         }
         const data = await response.json();
         setCalls(data.calls ?? []);
         setStats(data.stats ?? null);
         setTotal(data.total ?? 0);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load call activity.");
+        setError(err instanceof Error ? err.message : "We couldn't load your calls so try refreshing the page");
       } finally {
         setLoading(false);
       }
@@ -258,7 +235,29 @@ export default function DashboardPage() {
     loadCalls();
   }, [page, selectedMonth, selectedYear]);
 
+  // On narrow screens the panel sits under the log, and on wide ones it can be scrolled off the
+  // top of a long log. Either way the transcript would open somewhere the user cannot see. This
+  // runs again when loading ends, because until the transcript has rendered the page may be too
+  // short to scroll the panel all the way up.
+  useEffect(() => {
+    const log = logRef.current;
+    const panel = panelRef.current;
+    if (!selectedId || !log || !panel) return;
+    const panelTop = panel.getBoundingClientRect().top;
+    if (panelTop >= 0 && panelTop < log.getBoundingClientRect().bottom) return;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    panel.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+  }, [selectedId, detailLoading]);
+
   async function openCall(conversationId: string) {
+    // The log stays clickable while a transcript loads, so a slow response for an earlier
+    // call must not replace the one opened after it.
+    latestRequest.current = conversationId;
+    const isLatest = () => latestRequest.current === conversationId;
+
+    setSelectedId(conversationId);
+    setSelected(null);
+    setDetailError("");
     setDetailLoading(true);
     try {
       const response = await fetch(`/api/dashboard/calls/${conversationId}`, { cache: "no-store" });
@@ -268,123 +267,139 @@ export default function DashboardPage() {
       }
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData?.error ?? "Failed to load call transcript.");
+        throw new Error(errorData?.error ?? "We couldn't load that conversation so try opening it again");
       }
       const data: CallDetail = await response.json();
-      setSelected(data);
+      if (isLatest()) setSelected(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load call transcript.");
+      if (isLatest()) {
+        setDetailError(
+          err instanceof Error ? err.message : "We couldn't load that conversation so try opening it again"
+        );
+      }
     } finally {
-      setDetailLoading(false);
+      if (isLatest()) setDetailLoading(false);
     }
   }
 
   const totalPages = Math.max(1, Math.ceil(total / LIMIT));
 
   return (
-    <main className="min-h-screen bg-canvas-wash p-6 text-ink">
-      <div className="mx-auto max-w-5xl">
-        <h1 className="animate-fade-in-up mb-1 font-display text-3xl font-semibold">Call Activity</h1>
-        <p className="animate-fade-in-up mb-6 text-muted" style={{ animationDelay: "60ms" }}>
-          See how many calls your AI assistant is handling and converting into bookings.
-        </p>
-
-        <div
-          className="animate-fade-in-up relative z-20 mb-8 flex w-fit items-center overflow-visible rounded-full border border-accent/25 bg-surface-2"
-          style={{ animationDelay: "80ms" }}
-        >
-          <SelectPill value={selectedMonth} options={monthOptions} onChange={handleMonthChange} divider />
+    <>
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-[18px]">
+        <div className="animate-fade-in-up">
+          <h1 className="text-[36px] font-normal leading-[1.15] tracking-[-0.04em]">Call Activity</h1>
+          <p className="mt-[6px] text-muted">See who&apos;s been calling and how many of them booked</p>
+        </div>
+        <div className="flex gap-2">
+          <SelectPill label="Month" value={selectedMonth} options={monthOptions} onChange={handleMonthChange} />
           <SelectPill
+            label="Year"
             value={selectedYear}
             options={yearOptions.map((y) => ({ value: y, label: String(y) }))}
             onChange={handleYearChange}
           />
         </div>
+      </div>
 
-        <div className="mb-8 grid grid-cols-2 gap-4 md:grid-cols-4">
-          <StatCard label="Total Calls" value={stats?.total_calls ?? null} delay={0} />
-          <StatCard label="Booked" value={stats?.booked_calls ?? null} delay={80} />
-          <StatCard
-            label="Conversion Rate"
-            value={stats?.conversion_rate ?? null}
-            format={(n) => `${n.toFixed(1)}%`}
-            delay={160}
-          />
-          <StatCard
-            label="Avg Duration"
-            value={stats?.avg_duration_secs ?? null}
-            format={(n) => formatDuration(n)}
-            delay={240}
-            showWaveform
-          />
-        </div>
+      <section aria-label="Month totals" className="mt-7 rounded-[20px] bg-surface-2 p-[6px]">
+        <dl className="flex flex-wrap">
+          <Stat label="Total Calls" value={stats?.total_calls ?? null} />
+          <Stat label="Booked" value={stats?.booked_calls ?? null} />
+          <Stat label="Conversion Rate" value={stats?.conversion_rate ?? null} format={(n) => `${n.toFixed(1)}%`} />
+          <Stat label="Avg Duration" value={stats?.avg_duration_secs ?? null} format={formatDuration} />
+        </dl>
+        {loading ? (
+          <div className="rounded-[15px] bg-surface px-6 pb-5 pt-6">
+            <div className="h-[213px] animate-shimmer rounded-[8px]" />
+          </div>
+        ) : calls.length > 0 ? (
+          <CallLengthChart calls={calls} onePageOfMany={totalPages > 1} />
+        ) : null}
+      </section>
 
-        <div className="animate-fade-in-up rounded-3xl border border-line bg-surface p-6 shadow-2xl shadow-black/40" style={{ animationDelay: "120ms" }}>
-          <div className="mb-4 flex items-center justify-between">
-            <span className="text-sm font-medium text-ink">Call Log</span>
-            <span className="text-xs text-faint">Click a call to view its transcript</span>
+      <div className="mt-5 flex flex-wrap items-start gap-5">
+        <section
+          ref={logRef}
+          className="min-w-0 flex-[999_1_560px] overflow-hidden rounded-[20px] border border-line bg-surface"
+        >
+          <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-[22px] pb-2 pt-5">
+            <h2 className="text-[18px] font-medium tracking-[-0.01em]">Call Log</h2>
+            <span className="text-[14px] text-muted">Click a call to read it</span>
           </div>
 
           {loading ? (
-            <div className="space-y-2">
+            <div className="px-[22px] pb-[22px] pt-3">
               {Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="flex items-center gap-4 rounded-2xl border border-line px-4 py-3.5">
-                  <div className="h-3 w-20 animate-shimmer rounded-md" />
-                  <div className="h-3 w-16 animate-shimmer rounded-md" />
-                  <div className="h-3 w-20 animate-shimmer rounded-md" />
-                  <div className="h-3 w-12 animate-shimmer rounded-md" />
-                  <div className="ml-auto h-5 w-16 animate-shimmer rounded-full" />
+                <div key={i} className="flex items-center gap-4 border-t border-line py-[18px]">
+                  <div className="h-[14px] w-28 animate-shimmer rounded-[6px]" />
+                  <div className="h-[14px] w-16 animate-shimmer rounded-[6px]" />
+                  <div className="h-[14px] w-28 animate-shimmer rounded-[6px]" />
+                  <div className="ml-auto h-[14px] w-20 animate-shimmer rounded-full" />
                 </div>
               ))}
             </div>
           ) : calls.length === 0 ? (
-            <div className="animate-fade-in rounded-2xl border border-line bg-surface-2 px-6 py-8 text-center text-faint">
-              No calls in {MONTH_LABELS[selectedMonth - 1]} {selectedYear}.
+            <p className="animate-fade-in mt-3 border-t border-line px-[22px] py-10 text-center text-[15px] text-muted">
               {selectedYear === currentYear && selectedMonth === currentMonth
-                ? " Once your AI assistant starts taking calls, they will show up here."
-                : " Try a different month."}
-            </div>
+                ? `No calls in ${MONTH_LABELS[selectedMonth - 1]} ${selectedYear} yet. They will show up here once your assistant starts answering.`
+                : `No calls in ${MONTH_LABELS[selectedMonth - 1]} ${selectedYear} so try another month`}
+            </p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
+              <table className="call-log w-full min-w-[640px] text-left text-[15px]">
                 <thead>
-                  <tr className="text-xs text-faint">
-                    <th className="pb-3 pr-4 font-medium">Date</th>
-                    <th className="pb-3 pr-4 font-medium">Caller</th>
-                    <th className="pb-3 pr-4 font-medium">Phone</th>
-                    <th className="pb-3 pr-4 font-medium">Duration</th>
-                    <th className="pb-3 font-medium">Outcome</th>
+                  <tr>
+                    <th scope="col" className="w-[23%]">Date</th>
+                    <th scope="col" className="w-[18%]">Caller</th>
+                    <th scope="col" className="w-[23%]">Phone</th>
+                    <th scope="col" className="w-[13%]">Duration</th>
+                    <th scope="col" className="w-[23%]">Outcome</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {calls.map((call, i) => (
-                    <tr
-                      key={call.conversation_id}
-                      onClick={() => openCall(call.conversation_id)}
-                      className="animate-fade-in-up cursor-pointer border-t border-line transition-colors duration-150 hover:bg-surface-2/60"
-                      style={{ animationDelay: `${Math.min(i * 35, 350)}ms` }}
-                    >
-                      <td className="py-3 pr-4 font-mono text-xs text-muted">{formatDateTime(call.started_at ?? call.created_at)}</td>
-                      <td className="py-3 pr-4 font-mono text-xs text-muted">{formatCallerName(call)}</td>
-                      <td className="py-3 pr-4 font-mono text-xs text-muted">{formatCallerPhone(call)}</td>
-                      <td className="py-3 pr-4 font-mono text-xs text-muted">{formatDuration(call.call_duration_secs)}</td>
-                      <td className="py-3">
-                        <OutcomeBadge call={call} />
-                      </td>
-                    </tr>
-                  ))}
+                  {calls.map((call) => {
+                    const name = formatCallerName(call);
+                    const isOpen = call.conversation_id === selectedId;
+                    return (
+                      <tr
+                        key={call.conversation_id}
+                        data-selected={isOpen}
+                        onClick={() => openCall(call.conversation_id)}
+                      >
+                        <td>{formatDateTime(call.started_at ?? call.created_at)}</td>
+                        <td>
+                          {/* Makes the row reachable by keyboard. Its click bubbles up to the row,
+                              so a handler here would open the call twice. */}
+                          <button
+                            type="button"
+                            aria-pressed={isOpen}
+                            aria-label={name === "—" ? "Caller gave no name" : undefined}
+                            className="font-medium"
+                          >
+                            {name}
+                          </button>
+                        </td>
+                        <td>{formatCallerPhone(call)}</td>
+                        <td>{formatDuration(call.call_duration_secs)}</td>
+                        <td>
+                          <OutcomeBadge call={call} />
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           )}
 
           {totalPages > 1 ? (
-            <div className="mt-6 flex items-center justify-between text-sm text-muted">
+            <div className="flex items-center justify-between gap-3 border-t border-line px-[22px] py-4 text-[14px] text-muted">
               <button
                 type="button"
                 disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="rounded-full border border-line bg-surface-2 px-4 py-2 text-xs font-medium text-ink transition-colors duration-150 hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-40"
+                onClick={() => handlePageChange(Math.max(1, page - 1))}
+                className="btn btn-light"
               >
                 Previous
               </button>
@@ -394,119 +409,173 @@ export default function DashboardPage() {
               <button
                 type="button"
                 disabled={page >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="rounded-full border border-line bg-surface-2 px-4 py-2 text-xs font-medium text-ink transition-colors duration-150 hover:border-line-strong disabled:cursor-not-allowed disabled:opacity-40"
+                onClick={() => handlePageChange(Math.min(totalPages, page + 1))}
+                className="btn btn-light"
               >
                 Next
               </button>
             </div>
           ) : null}
-        </div>
+        </section>
 
-        {error ? (
-          <div className="animate-fade-in-up mt-6 rounded-2xl border border-line bg-surface px-5 py-4 text-sm text-ink">{error}</div>
-        ) : null}
+        <aside
+          ref={panelRef}
+          aria-label="Call transcript"
+          aria-busy={detailLoading}
+          className="min-w-0 flex-[1_1_340px] scroll-mt-4 rounded-[20px] border border-line bg-surface p-[6px]"
+        >
+          <div className="page-field flex h-[92px] items-end justify-center overflow-hidden rounded-[14px]">
+            <RobotHead label="BookBotics robot" className="mb-[-18px] h-[97px] w-[92px] flex-none" />
+          </div>
+          <TranscriptPanel call={selected} loading={detailLoading} error={detailError} />
+        </aside>
       </div>
 
-      {selected || detailLoading ? (
+      {error ? (
         <div
-          className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-          onClick={() => setSelected(null)}
+          role="alert"
+          className="animate-fade-in-up mt-5 rounded-[10px] bg-danger-tint px-4 py-3 text-[15px] text-danger"
         >
-          <div
-            className="animate-scale-in max-h-[80vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-line bg-surface p-6 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-4 flex items-start justify-between">
-              <div>
-                <h2 className="font-display text-lg font-semibold text-ink">Call Transcript</h2>
-                {selected ? (
-                  <p className="mt-1 font-mono text-xs text-faint">
-                    {formatDateTime(selected.started_at ?? selected.created_at)} · {formatCallerName(selected)} ·{" "}
-                    {formatCallerPhone(selected)} · {formatDuration(selected.call_duration_secs)}
-                  </p>
-                ) : null}
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelected(null)}
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-line bg-surface-2 text-muted transition-colors duration-150 hover:border-line-strong hover:text-ink"
-              >
-                ×
-              </button>
-            </div>
-
-            {detailLoading ? (
-              <div className="space-y-3">
-                {Array.from({ length: 4 }).map((_, i) => (
-                  <div key={i} className="h-14 animate-shimmer rounded-2xl" />
-                ))}
-              </div>
-            ) : !selected?.transcript || selected.transcript.length === 0 ? (
-              <div className="py-8 text-center text-faint">No transcript available for this call.</div>
-            ) : (
-              <div className="space-y-3">
-                {selected.transcript.map((turn, i) => (
-                  <div
-                    key={i}
-                    className={`animate-fade-in-up rounded-2xl px-4 py-3 text-sm ${
-                      turn.role === "agent" ? "bg-accent/10 text-ink" : "bg-surface-2 text-ink"
-                    }`}
-                    style={{ animationDelay: `${Math.min(i * 40, 400)}ms` }}
-                  >
-                    <span className="mb-1 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-faint">
-                      {turn.role === "agent" ? (
-                        <>
-                          <Waveform bars={3} size="sm" className="scale-75" />
-                          AI Assistant
-                        </>
-                      ) : (
-                        "Caller"
-                      )}
-                    </span>
-                    {turn.message ?? ""}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          {error}
         </div>
       ) : null}
-    </main>
+    </>
   );
 }
 
-function StatCard({
+function TranscriptPanel({ call, loading, error }: { call: CallDetail | null; loading: boolean; error: string }) {
+  if (loading) {
+    return (
+      <div className="flex flex-col gap-2 px-4 pb-[18px] pt-4">
+        <div className="mb-3 h-[45px] w-2/3 animate-shimmer rounded-[8px]" />
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div
+            key={i}
+            className={`h-[60px] w-[86%] animate-shimmer rounded-[14px] ${i % 2 === 0 ? "self-start" : "self-end"}`}
+          />
+        ))}
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <p role="alert" className="px-4 py-10 text-center text-[15px] text-danger">
+        {error}
+      </p>
+    );
+  }
+
+  if (!call) {
+    return <p className="px-4 py-10 text-center text-[15px] text-muted">Pick a call to read the conversation</p>;
+  }
+
+  return (
+    <>
+      <div className="px-4 pb-[2px] pt-4">
+        <h2 className="text-[18px] font-medium tracking-[-0.01em]">{formatCallerName(call)}</h2>
+        <div className="text-[14px] text-muted">
+          {formatCallerPhone(call)}, {formatDateTime(call.started_at ?? call.created_at)},{" "}
+          {formatDuration(call.call_duration_secs)}
+        </div>
+      </div>
+      <div className="flex flex-col gap-2 px-4 pb-[18px] pt-[14px] text-[15px] leading-[1.45]">
+        <h3 className="mb-1 font-medium">Call Transcript</h3>
+        {!call.transcript || call.transcript.length === 0 ? (
+          <p className="text-muted">There&apos;s no transcript for this call</p>
+        ) : (
+          call.transcript.map((turn, i) =>
+            turn.role === "agent" ? (
+              <div
+                key={i}
+                className="box-content max-w-[86%] self-start rounded-[4px_14px_14px_14px] bg-surface-2 px-[14px] py-[10px] wrap-anywhere"
+              >
+                <span className="block text-[13px] text-muted">AI Assistant</span>
+                {turn.message ?? ""}
+              </div>
+            ) : (
+              <div
+                key={i}
+                className="box-content max-w-[86%] self-end rounded-[14px_4px_14px_14px] bg-ink px-[14px] py-[10px] text-white wrap-anywhere"
+              >
+                <span className="block text-[13px] text-[#CFCBC2]">Caller</span>
+                {turn.message ?? ""}
+              </div>
+            )
+          )
+        )}
+      </div>
+    </>
+  );
+}
+
+// The longest call on the page fills the chart; the rest are drawn in proportion to it.
+const MAX_BAR_HEIGHT = 144;
+
+function CallLengthChart({ calls, onePageOfMany }: { calls: CallSummary[]; onePageOfMany: boolean }) {
+  const oldestFirst = [...calls].reverse();
+  const longest = Math.max(1, ...calls.map((call) => call.call_duration_secs ?? 0));
+  const bookedCount = calls.filter(isBooked).length;
+  const scope = onePageOfMany ? "on this page" : "this month";
+
+  return (
+    <div className="rounded-[15px] bg-surface px-6 pb-5 pt-6">
+      <div className="overflow-x-auto">
+        <div
+          role="img"
+          aria-label={`Length of each call ${scope}, oldest to newest: ${oldestFirst
+            .map((call) => (call.call_duration_secs === null ? "unknown" : formatDuration(call.call_duration_secs)))
+            .join(", ")}. Booked: ${bookedCount} of ${calls.length}.`}
+          className="flex h-[179px] min-w-max items-end gap-3 border-b border-line-strong"
+        >
+          {oldestFirst.map((call) => (
+            <div
+              key={call.conversation_id}
+              className="flex flex-1 flex-col items-center gap-2 text-[14px] text-muted"
+            >
+              {formatDuration(call.call_duration_secs)}
+              <span
+                className={`w-full max-w-[72px] rounded-t-[8px] ${isBooked(call) ? "bg-accent" : "bg-line-strong"}`}
+                style={{ height: Math.round(((call.call_duration_secs ?? 0) / longest) * MAX_BAR_HEIGHT) }}
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="mt-[14px] flex flex-wrap justify-between gap-x-6 gap-y-2 text-[14px] text-muted">
+        <span>Call length from oldest to newest{onePageOfMany ? " on this page" : ""}</span>
+        <span className="flex flex-wrap gap-x-5 gap-y-2">
+          <span className="flex items-center gap-2">
+            <span className="h-[10px] w-[10px] rounded-full bg-accent" />
+            Booked
+          </span>
+          <span className="flex items-center gap-2">
+            <span className="h-[10px] w-[10px] rounded-full bg-line-strong" />
+            Other outcomes
+          </span>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function Stat({
   label,
   value,
-  format,
-  delay,
-  showWaveform = false,
+  format = (n) => String(Math.round(n)),
 }: {
   label: string;
   value: number | null;
   format?: (n: number) => string;
-  delay: number;
-  showWaveform?: boolean;
 }) {
   const animated = useCountUp(value ?? 0, value !== null);
 
   return (
-    <div
-      className="animate-fade-in-up relative overflow-hidden rounded-3xl border border-line bg-surface p-5 shadow-2xl shadow-black/40 transition-colors duration-150 hover:border-line-strong"
-      style={{ animationDelay: `${delay}ms` }}
-    >
-      <div className="flex items-start justify-between">
-        <p className="text-xs text-faint">{label}</p>
-        {showWaveform && value !== null ? <Waveform bars={4} size="sm" className="opacity-70" /> : null}
-      </div>
-      {value === null ? (
-        <div className="mt-3 h-8 w-16 animate-shimmer rounded-lg" />
-      ) : (
-        <p className="mt-2 font-mono text-2xl font-semibold tabular-nums text-accent-bright">
-          {format ? format(animated) : String(Math.round(animated))}
-        </p>
-      )}
+    <div className="box-content flex-[1_1_130px] px-5 pb-[18px] pt-4">
+      <dt className="text-[14px] text-muted">{label}</dt>
+      <dd className="mt-1 text-[30px] leading-[1.15] tracking-[-0.035em]">
+        {value === null ? <div className="h-[34.5px] w-16 animate-shimmer rounded-[8px]" /> : format(animated)}
+      </dd>
     </div>
   );
 }
